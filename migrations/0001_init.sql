@@ -64,9 +64,13 @@ CREATE TABLE IF NOT EXISTS access_logs (
   ua         TEXT,
   created_at TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_tracks_period ON tracks(period, status);
-CREATE INDEX IF NOT EXISTS idx_votes_period ON votes(period, track_id);
-CREATE INDEX IF NOT EXISTS idx_votes_ip     ON votes(period, voter_ip, vtype);
-CREATE INDEX IF NOT EXISTS idx_inbox_ip     ON inbox(ip);
-CREATE INDEX IF NOT EXISTS idx_ipbans_ip    ON ip_bans(ip);
+CREATE INDEX IF NOT EXISTS idx_tracks_period   ON tracks(period, status);
+CREATE INDEX IF NOT EXISTS idx_tracks_status   ON tracks(status);
+CREATE INDEX IF NOT EXISTS idx_tracks_owner_ip ON tracks(owner_ip, created_at);
+CREATE INDEX IF NOT EXISTS idx_votes_track     ON votes(track_id, id);
+CREATE INDEX IF NOT EXISTS idx_votes_period    ON votes(period, track_id);
+CREATE INDEX IF NOT EXISTS idx_votes_ip        ON votes(period, voter_ip, vtype);
+CREATE INDEX IF NOT EXISTS idx_inbox_ip        ON inbox(ip);
+CREATE INDEX IF NOT EXISTS idx_ipbans_ip       ON ip_bans(ip);
+CREATE INDEX IF NOT EXISTS idx_access_ip       ON access_logs(ip);
 INSERT OR IGNORE INTO settings(key,value) VALUES('maintenance','0'),('vote_open','1'),('admin_qq','3943331485'),('contact_email','xinghe-ai@outlook.com');
