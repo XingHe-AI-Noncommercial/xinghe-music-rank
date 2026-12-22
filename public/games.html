@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>星河音浪榜 · 小游戏</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="/">星河<b>音浪榜</b></a>
+  <div class="right"><span class="badge">小游戏</span></div>
+</header>
+<div class="wrap">
+  <a class="back" href="/">← 返回首页</a>
+  <div class="hero" style="padding:18px 0 4px;text-align:left;">
+    <h1 style="font-size:26px;margin:0;">星河音浪榜 · 小游戏</h1>
+    <p style="color:var(--muted);font-size:14px;margin:6px 0 0;">7 款经典小游戏 · 点击卡片开始</p>
+  </div>
+  <div class="grid" id="gameGrid"></div>
+  <div id="gameBox" style="display:none;"></div>
+</div>
+<footer class="footer">星河音浪榜 · 小游戏合集</footer>
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  var GAMES = [
+    { id: 'minesweeper', name: '扫雷', icon: '💣', desc: '9×9 · 10 雷' },
+    { id: 'gomoku', name: '五子棋', icon: '⚫', desc: '15×15 · 先五连' },
+    { id: 'reversi', name: '黑白棋', icon: '⬛', desc: '8×8 · 双人' },
+    { id: 'klotski', name: '华容道', icon: '🧩', desc: '4×5 · 横刀立马' },
+    { id: 'lights', name: '点灯', icon: '💡', desc: '5×5 · 全灭胜' },
+    { id: 'snake', name: '贪吃蛇', icon: '🐍', desc: '方向键 + 滑动' },
+    { id: 'game2048', name: '2048', icon: '🎮', desc: '合并到 2048' }
+  ];
+  var grid = document.getElementById('gameGrid');
+  var box = document.getElementById('gameBox');
+  var loaded = {}, cleanups = {}, current = null;
+  window.GameCleanups = cleanups;
+
+  GAMES.forEach(function (g) {
+    var tile = document.createElement('button');
+    tile.className = 'tile';
+    tile.innerHTML = '<div class="ic">' + g.icon + '</div><div class="t">' + g.name + '</div><div class="d">' + g.desc + '</div>';
+    tile.onclick = function () { openGame(g.id); };
+    grid.appendChild(tile);
+  });
+
+  function runCleanup(id) {
+    if (id && cleanups[id]) { try { cleanups[id](); } catch (e) {} }
+  }
+
+  function openGame(id) {
+    runCleanup(current);
+    var meta = null;
+    GAMES.forEach(function (g) { if (g.id === id) meta = g; });
+    grid.style.display = 'none';
+    box.style.display = 'block';
+    box.innerHTML = '';
+    var head = document.createElement('div');
+    head.className = 'card';
+    head.style.padding = '12px 14px';
+    head.innerHTML = '<div class="row" style="justify-content:space-between;">' +
+      '<h2 style="margin:0;font-size:18px;">' + meta.icon + ' ' + meta.name + '</h2>' +
+      '<button class="btn" id="gameBack">← 列表</button></div>';
+    box.appendChild(head);
+    var body = document.createElement('div');
+    body.className = 'card';
+    body.id = 'gameBody';
+    box.appendChild(body);
+    document.getElementById('gameBack').onclick = function () { closeGame(); };
+    current = id;
+    function run() {
+      if (window.GameModules && window.GameModules[id]) {
+        window.GameModules[id](body);
+      } else {
+        XH.toast('游戏加载失败', true);
+      }
+    }
+    if (loaded[id]) { run(); }
+    else {
+      var s = document.createElement('script');
+      s.src = '/assets/games/' + id + '.js';
+      s.onload = function () { loaded[id] = true; run(); };
+      s.onerror = function () { XH.toast('游戏脚本加载失败', true); };
+      document.head.appendChild(s);
+    }
+  }
+
+  function closeGame() {
+    runCleanup(current);
+    current = null;
+    box.style.display = 'none';
+    box.innerHTML = '';
+    grid.style.display = '';
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+// ---- 管理员：批量导入 ----
+import { json, fail, requireAdmin, periodStart, safe } from '../../_lib.js';
+
+async function _post({ env, request }) {
+  if (!(await requireAdmin(env, request))) return fail('未授权', 401);
+  let body; try { body = await request.json(); } catch { return fail('无效请求'); }
+  const items = Array.isArray(body.items) ? body.items : [];
+  const direct = body.direct ? 'approved' : 'pending';
+  const period = periodStart(new Date());
+  const now = new Date().toISOString();
+  let n = 0;
+  for (const it of items) {
+    if (!it || !it.bv) continue;
+    await env.DB.prepare(
+      "INSERT INTO tracks(id,bv,author,title,cover,url,owner_ip,status,reject_reason,score,likes,plays,period,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind(crypto.randomUUID(), String(it.bv), String(it.author || '未知'), String(it.title || '未知'), '', '', null, direct, null, 0, 0, 0, period, now).run();
+    n++;
+  }
+  return json({ ok: true, count: n });
+}
+async function _get() { return fail('方法不允许', 405); }
+export const onRequestGet = safe(_get);
+export const onRequestPost = safe(_post);

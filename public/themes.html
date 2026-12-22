@@ -1,0 +1,40 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e0e12"><title>页面风格 · 星河音浪榜</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head><body>
+<div class="topbar">
+  <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
+  <span class="badge">v1.15</span>
+</div>
+<div class="wrap">
+  <h2 style="margin:8px 0 4px">页面风格</h2>
+  <div class="hint">点击切换主题，选择会保存在本地</div>
+  <div class="grid" id="grid"></div>
+</div>
+<div class="footer">星河音浪榜 · 为这两周留一颗星<br>© 2026 · v1.15 · MIT License</div>
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  var names = ['复古默认', '黄红', '网易青绿', '腾讯蓝', '经典红金', '星空紫', '粉彩', '霓虹', '海盐蓝', '森林绿', '落日', '玫瑰粉', '薄荷', '石墨'];
+  var grid = XH.$('#grid');
+  function render() {
+    var cur = XH.getTheme();
+    grid.innerHTML = XH.THEMES.map(function (t, i) {
+      var on = t === cur;
+      return '<button class="tile" data-t="' + XH.esc(t) + '" style="' + (on ? 'border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;' : '') + '">' +
+        '<div class="ic">' + (on ? '●' : '○') + '</div>' +
+        '<div class="t">' + XH.esc(names[i]) + '</div>' +
+        '<div class="d">' + XH.esc(t) + '</div></button>';
+    }).join('');
+  }
+  grid.addEventListener('click', function (e) {
+    var b = e.target.closest('.tile');
+    if (!b) return;
+    XH.applyTheme(b.getAttribute('data-t'));
+  });
+  document.addEventListener('themechange', render);
+  render();
+})();
+</script>
+</body></html>

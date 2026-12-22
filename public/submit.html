@@ -1,0 +1,55 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e0e12"><title>星河音浪榜 · 投稿</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head><body>
+<div class="topbar">
+  <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
+  <span class="badge">v1.15</span>
+  <div class="right"><a class="btn ghost" href="/">← 返回</a></div>
+</div>
+<div class="wrap">
+  <a class="back" href="/">← 返回首页</a>
+  <div class="card">
+    <h2>📝 投稿</h2>
+    <div class="sub">提交你的 B 站视频，审核通过后进入本期榜单。每天每 IP 限投 1 个。</div>
+    <div id="form">
+      <div class="row" style="margin-bottom:10px">
+        <input class="input grow" id="bv" placeholder="BV 号，如 BV1xx1234567" autocomplete="off">
+      </div>
+      <div class="row" style="margin-bottom:10px">
+        <input class="input grow" id="author" placeholder="作者名" autocomplete="off">
+      </div>
+      <div class="row" style="margin-bottom:14px">
+        <input class="input grow" id="title" placeholder="视频名" autocomplete="off">
+      </div>
+      <button class="btn ok block" id="submitBtn">提交审核</button>
+    </div>
+    <div class="hint" style="margin-top:10px">还未投稿，今天可以投 1 个。</div>
+    <div id="okMsg" class="empty" style="display:none">✅ 已提交，待开发者审核。</div>
+  </div>
+  <div class="footer">星河音浪榜 · v1.15</div>
+</div>
+<script src="/assets/app.js"></script>
+<script>
+(function(){
+  var btn = XH.$('#submitBtn');
+  btn.addEventListener('click', function(){
+    var bv = XH.$('#bv').value.trim(), author = XH.$('#author').value.trim(), title = XH.$('#title').value.trim();
+    if (!bv || !author || !title) { XH.toast('请填写 BV 号、作者名和视频名', true); return; }
+    if (!/^BV[0-9A-Za-z]{8,}$/.test(bv)) { XH.toast('BV 号格式不对，示例：BV1xx1234567', true); return; }
+    btn.disabled = true; btn.textContent = '提交中…';
+    XH.api('/api/submit', { json: { bv: bv, author: author, title: title } }).then(function(r){
+      btn.disabled = false; btn.textContent = '提交审核';
+      if (r.ok && r.data && r.data.ok) {
+        XH.$('#form').style.display = 'none';
+        XH.$('#okMsg').style.display = 'block';
+        XH.toast('已提交，待开发者审核');
+      } else {
+        XH.toast((r.data && r.data.error) || '出错了', true);
+      }
+    }).catch(function(){ btn.disabled = false; btn.textContent = '提交审核'; XH.toast('出错了', true); });
+  });
+})();
+</script>
+</body></html>

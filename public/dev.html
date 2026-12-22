@@ -1,0 +1,598 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e0e12"><title>星河音浪榜 · 开发者控制台</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head><body>
+<div class="topbar">
+  <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
+  <span class="badge">v1.15</span>
+  <div class="right">
+    <span class="badge" id="authState">检测中…</span>
+    <select class="btn ghost" id="themeSel" style="padding:6px 8px" aria-label="页面风格"></select>
+    <button class="btn ghost" id="refresh">⟳ 刷新</button>
+    <button class="btn ghost" id="logout" style="display:none">退出</button>
+  </div>
+</div>
+<div class="wrap">
+  <a class="back" href="/">← 返回首页</a>
+
+  <div class="card" id="loginCard" style="display:none">
+    <h2>🔐 开发者登录</h2>
+    <div class="sub">请输入开发者后台密码。会话绑定当前 IP，有效期 7 天。</div>
+    <input class="input" id="pw" type="password" placeholder="开发者密码" autocomplete="off">
+    <button class="btn ok block" id="loginBtn" style="margin-top:12px">安全登录</button>
+    <div class="hint" style="margin-top:8px">回车即可登录。未登录时下方功能全部隐藏。</div>
+  </div>
+
+  <div id="main" style="display:none">
+
+    <div class="card">
+      <h2>📊 总览</h2>
+      <div class="sub">本期周期与审核状态一览。</div>
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <div class="card">
+      <h2>📋 一键复制 BV</h2>
+      <div class="sub">已上架 <b id="liveCount">—</b> 首；点按钮把全部 BV 号复制到剪贴板。</div>
+      <div class="row">
+        <button class="btn ok" id="copyBv">复制全部 BV 号</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>⚡ 快速上架</h2>
+      <div class="sub">跳过审核，直接进本期榜单。</div>
+      <div class="row" style="margin-bottom:8px"><input class="input grow" id="qBv" placeholder="BV 号，如 BV1xx1234567" autocomplete="off"></div>
+      <div class="row" style="margin-bottom:8px"><input class="input grow" id="qAuthor" placeholder="作者名" autocomplete="off"></div>
+      <div class="row" style="margin-bottom:12px"><input class="input grow" id="qTitle" placeholder="视频名" autocomplete="off"></div>
+      <button class="btn ok block" id="quickBtn">＋ 直接上架</button>
+    </div>
+
+    <div class="card">
+      <h2>📦 批量导入</h2>
+      <div class="sub">每行一个 BV 号，空行自动忽略；也可粘贴视频链接。</div>
+      <textarea class="input" id="impText" rows="6" placeholder="BV1xx1234567&#10;BV2yy7654321"></textarea>
+      <div class="row" style="margin-top:10px">
+        <label class="row"><input type="checkbox" id="impDirect"> 导入后直接上架（跳过审核）</label>
+        <button class="btn warn grow" id="impBtn" style="text-align:center">导入</button>
+      </div>
+      <div class="hint" id="impCount" style="margin-top:8px">解析到 0 个 BV 号</div>
+    </div>
+
+    <div class="card">
+      <h2>🕒 待审核</h2>
+      <div class="sub">「✓ 通过」进入本期榜单；「✕ 拒绝」会要求填写理由。</div>
+      <div class="row" id="bulkBar" style="display:none">
+        <label class="row"><input type="checkbox" id="selAll"> 全选（已选 <span id="selCount">0</span>）</label>
+        <button class="btn ok" id="bulkOk">批量通过</button>
+        <button class="btn bad" id="bulkNo">批量拒绝</button>
+      </div>
+      <div id="pendingList"></div>
+      <div id="pendingEmpty" class="empty" style="display:none">没有待审核的投稿。</div>
+    </div>
+
+    <div class="card">
+      <h2>🎬 本期作品</h2>
+      <div class="sub">已上架作品，可删除。共 <span id="liveTotal">—</span> 首。</div>
+      <div id="liveList"></div>
+      <div id="liveEmpty" class="empty" style="display:none">本期还没有上架作品。</div>
+    </div>
+
+    <div class="card">
+      <h2>🛠 站点工具</h2>
+      <div class="sub">开关与运维操作，操作后立即生效。</div>
+      <div class="row">
+        <span class="tag" id="maintTag">维护模式：—</span>
+        <button class="btn" id="maintBtn">切换维护模式</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <span class="tag" id="voteTag">投票：—</span>
+        <button class="btn" id="voteBtn">切换投票开关</button>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn warn" id="clearReject">清除全部已拒绝</button>
+        <button class="btn ghost" id="backupBtn">导出备份 JSON</button>
+      </div>
+      <div class="hint" style="margin-top:6px">维护模式状态在本次会话内跟踪，刷新后重新显示。</div>
+      <div class="row" style="margin-top:12px">
+        <textarea class="input grow" id="bcText" rows="2" maxlength="140" placeholder="站内广播：一句话，会推给正在浏览的访客"></textarea>
+        <button class="btn ok" id="bcSend">发送广播</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📢 公告栏</h2>
+      <div class="sub">发布后出现在公告页，新公告在前。</div>
+      <textarea class="input" id="annText" rows="3" maxlength="280" placeholder="写一条公告…"></textarea>
+      <button class="btn ok block" id="annBtn" style="margin-top:10px">发布公告</button>
+    </div>
+
+    <div class="card">
+      <h2>🚫 IP 封禁</h2>
+      <div class="sub">封禁后该 IP 无法访问榜单。时长选「永久」时不写截止时间。</div>
+      <div class="row">
+        <input class="input grow" id="banIp" placeholder="IP 地址，如 123.45.67.89" autocomplete="off">
+        <select class="input grow" id="banTtl" style="max-width:150px">
+          <option value="0">永久</option>
+          <option value="60">1 分钟</option>
+          <option value="300" selected>5 分钟</option>
+          <option value="900">15 分钟</option>
+          <option value="3600">1 小时</option>
+          <option value="86400">24 小时</option>
+        </select>
+        <input class="input grow" id="banReason" placeholder="原因（可选）" autocomplete="off">
+      </div>
+      <button class="btn bad block" id="banBtn" style="margin-top:10px">封禁</button>
+      <div class="hint" id="banHint" style="margin-top:8px">说明：「解封」会删除该 IP 的全部封禁记录（含永久封禁）；「时效」选择永久则写入永久封禁，其余为临时封禁（到期自动失效）。</div>
+      <div id="banList" style="margin-top:10px"></div>
+      <div id="banEmpty" class="empty" style="display:none">暂无封禁记录。</div>
+    </div>
+
+    <div class="card">
+      <h2>🎂 生日祝福总览</h2>
+      <div class="sub">创建入口在公开页：<a href="/birthday.html">/birthday.html</a>。这里只管理与清理。</div>
+      <div id="bdList"></div>
+      <div id="bdEmpty" class="empty" style="display:none">还没有生日祝福。</div>
+    </div>
+
+  </div>
+
+  <div class="footer">星河音浪榜 · 开发者控制台 · v1.15</div>
+</div>
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  var SEL = {
+    authState: XH.$('#authState'), logout: XH.$('#logout'), themeSel: XH.$('#themeSel'),
+    loginCard: XH.$('#loginCard'), pw: XH.$('#pw'), loginBtn: XH.$('#loginBtn'),
+    main: XH.$('#main'), grid: XH.$('#grid'),
+    liveCount: XH.$('#liveCount'), copyBv: XH.$('#copyBv'),
+    qBv: XH.$('#qBv'), qAuthor: XH.$('#qAuthor'), qTitle: XH.$('#qTitle'), quickBtn: XH.$('#quickBtn'),
+    impText: XH.$('#impText'), impDirect: XH.$('#impDirect'), impBtn: XH.$('#impBtn'), impCount: XH.$('#impCount'),
+    bulkBar: XH.$('#bulkBar'), selAll: XH.$('#selAll'), selCount: XH.$('#selCount'),
+    bulkOk: XH.$('#bulkOk'), bulkNo: XH.$('#bulkNo'),
+    pendingList: XH.$('#pendingList'), pendingEmpty: XH.$('#pendingEmpty'),
+    liveTotal: XH.$('#liveTotal'), liveList: XH.$('#liveList'), liveEmpty: XH.$('#liveEmpty'),
+    maintTag: XH.$('#maintTag'), maintBtn: XH.$('#maintBtn'),
+    voteTag: XH.$('#voteTag'), voteBtn: XH.$('#voteBtn'),
+    clearReject: XH.$('#clearReject'), backupBtn: XH.$('#backupBtn'),
+    bcText: XH.$('#bcText'), bcSend: XH.$('#bcSend'),
+    annText: XH.$('#annText'), annBtn: XH.$('#annBtn'),
+    banIp: XH.$('#banIp'), banTtl: XH.$('#banTtl'), banReason: XH.$('#banReason'), banBtn: XH.$('#banBtn'),
+    banList: XH.$('#banList'), banEmpty: XH.$('#banEmpty'),
+    bdList: XH.$('#bdList'), bdEmpty: XH.$('#bdEmpty')
+  };
+  var admin = false;
+  var st = { maint: false, vote: null };
+  var store = { pending: [], live: [], bans: [], bdays: [] };
+
+  // ---- 小工具 ----
+  function post(path, json) {
+    return XH.api(path, { json: json }).then(function (r) {
+      var d = r.data || {};
+      if (r.ok && d.ok) { return d; }
+      XH.toast(d.error || '出错了', true);
+      return null;
+    });
+  }
+  function fmtDate(s) {
+    if (!s) { return ''; }
+    var d = new Date(s);
+    if (isNaN(d.getTime())) { return String(s); }
+    return d.toLocaleString('zh-CN');
+  }
+  function untilIso(sec) { return sec > 0 ? new Date(Date.now() + sec * 1000).toISOString() : ''; }
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallbackCopy(text); });
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function escAttr(v) { return XH.esc(v); }
+
+  // ---- 登录态 ----
+  function setAuth(isAdmin) {
+    SEL.authState.textContent = isAdmin ? '开发者已登录' : '未登录';
+    SEL.authState.style.color = isAdmin ? 'var(--ok)' : 'var(--bad)';
+    SEL.authState.style.borderColor = isAdmin ? 'var(--ok)' : 'var(--bad)';
+    SEL.loginCard.style.display = isAdmin ? 'none' : 'block';
+    SEL.main.style.display = isAdmin ? 'block' : 'none';
+    SEL.logout.style.display = isAdmin ? '' : 'none';
+  }
+  function loadMe() {
+    XH.api('/api/admin/me').then(function (r) {
+      var d = r.data || {};
+      admin = !!(r.ok && d.ok && d.admin);
+      setAuth(admin);
+      if (admin) { loadAll(); }
+    }).catch(function () { admin = false; setAuth(false); });
+  }
+  function doLogin() {
+    var pw = SEL.pw.value;
+    if (!pw) { XH.toast('请输入开发者密码', true); return; }
+    var b = SEL.loginBtn;
+    b.disabled = true; b.textContent = '登录中…';
+    XH.api('/api/admin/login', { json: { password: pw } }).then(function (r) {
+      b.disabled = false; b.textContent = '安全登录';
+      var d = r.data || {};
+      if (r.ok && d.ok) {
+        SEL.pw.value = '';
+        admin = true; setAuth(true);
+        XH.toast('登录成功'); loadAll();
+      } else {
+        XH.toast(d.error || '密码错误', true);
+      }
+    }).catch(function () {
+      b.disabled = false; b.textContent = '安全登录';
+      XH.toast('出错了', true);
+    });
+  }
+
+  // ---- 数据加载 ----
+  function loadAll() {
+    if (!admin) { return; }
+    syncVote(); loadOverview(); loadPending(); loadLive(); loadBans(); loadBdays();
+  }
+  function loadOverview() {
+    XH.api('/api/admin/overview').then(function (r) {
+      var d = r.data || {};
+      if (!(r.ok && d.ok)) { return; }
+      var s = d.stats || {};
+      var m = [
+        ['🕒', s.pending, '待审核'],
+        ['✅', s.approved, '已上架'],
+        ['🚫', s.rejected, '已拒绝'],
+        ['🗳', s.votes_today, '今日票数'],
+        ['🎬', s.tracks_period, '本期曲目'],
+        ['⛔', s.banned_count, '封禁数']
+      ];
+      SEL.grid.innerHTML = m.map(function (it) {
+        return '<div class="tile"><div class="ic">' + it[0] + '</div><div class="t">' +
+          XH.fmt(it[1]) + '</div><div class="d">' + it[2] + '</div></div>';
+      }).join('');
+      SEL.liveCount.textContent = XH.fmt(s.approved);
+    }).catch(function () {});
+  }
+  function trackRow(t, extra) {
+    var meta = [t.author, t.bv, t.created_at ? fmtDate(t.created_at) : ''].filter(Boolean).join(' · ');
+    return '<div class="list-item" style="flex-wrap:wrap">' +
+      extra +
+      '<div class="n"><div class="title">' + XH.esc(t.title) + '</div><div class="meta">' + XH.esc(meta) + '</div></div>' +
+      '<button class="btn ok p-ok" data-id="' + escAttr(t.id) + '">✓ 通过</button>' +
+      '<button class="btn bad p-no" data-id="' + escAttr(t.id) + '">✕ 拒绝</button>' +
+      '</div>';
+  }
+  function loadPending() {
+    XH.api('/api/admin/tracks?status=pending').then(function (r) {
+      var d = r.data || {};
+      if (!(r.ok && d.ok)) { return; }
+      store.pending = d.tracks || [];
+      var items = store.pending;
+      SEL.pendingEmpty.style.display = items.length ? 'none' : 'block';
+      SEL.pendingList.innerHTML = items.map(function (t) {
+        return trackRow(t, '<input type="checkbox" class="pchk" data-id="' + escAttr(t.id) + '">');
+      }).join('');
+      SEL.bulkBar.style.display = items.length ? 'flex' : 'none';
+      SEL.selAll.checked = false; updateSelCount();
+    }).catch(function () {});
+  }
+  function loadLive() {
+    XH.api('/api/admin/tracks?status=approved').then(function (r) {
+      var d = r.data || {};
+      if (!(r.ok && d.ok)) { return; }
+      store.live = d.tracks || [];
+      SEL.liveTotal.textContent = XH.fmt(store.live.length);
+      SEL.liveEmpty.style.display = store.live.length ? 'none' : 'block';
+      SEL.liveList.innerHTML = store.live.map(function (t) {
+        var meta = [t.author, t.bv].filter(Boolean).join(' · ');
+        return '<div class="list-item" style="flex-wrap:wrap">' +
+          '<div class="n"><div class="title">' + XH.esc(t.title) + '</div><div class="meta">' + XH.esc(meta) + '</div></div>' +
+          '<div class="score">' + XH.fmt(t.score) + '</div>' +
+          '<button class="btn ghost l-del" data-id="' + escAttr(t.id) + '">🗑 删除</button>' +
+          '</div>';
+      }).join('');
+    }).catch(function () {});
+  }
+  function loadBans() {
+    XH.api('/api/admin/ban').then(function (r) {
+      var d = r.data || {};
+      if (!(r.ok && d.ok)) { return; }
+      store.bans = d.bans || [];
+      SEL.banEmpty.style.display = store.bans.length ? 'none' : 'block';
+      SEL.banList.innerHTML = store.bans.map(function (b) {
+        var until = b.until ? fmtDate(b.until) : '永久';
+        var meta = [until, b.reason || '未填写原因'].filter(Boolean).join(' · ');
+        return '<div class="list-item" style="flex-wrap:wrap">' +
+          '<div class="n"><div class="title">' + XH.esc(b.ip) + '</div><div class="meta">' + XH.esc(meta) + '</div></div>' +
+          '<button class="btn ghost unban" data-ip="' + escAttr(b.ip) + '">解封</button>' +
+          '</div>';
+      }).join('');
+    }).catch(function () {});
+  }
+  function loadBdays() {
+    XH.api('/api/admin/birthday').then(function (r) {
+      var d = r.data || {};
+      if (!(r.ok && d.ok)) { return; }
+      store.bdays = d.items || [];
+      SEL.bdEmpty.style.display = store.bdays.length ? 'none' : 'block';
+      SEL.bdList.innerHTML = store.bdays.map(function (b) {
+        var meta = [b.date, b.created_at ? fmtDate(b.created_at) : ''].filter(Boolean).join(' · ');
+        return '<div class="list-item" style="flex-wrap:wrap">' +
+          '<div class="n"><div class="title">🎂 ' + XH.esc(b.name) + '</div><div class="meta">' + XH.esc(meta) + '</div></div>' +
+          '<button class="btn ghost b-copy" data-id="' + escAttr(b.id) + '">复制链接</button>' +
+          '<button class="btn bad b-del" data-id="' + escAttr(b.id) + '">删除</button>' +
+          '</div>';
+      }).join('');
+    }).catch(function () {});
+  }
+  function renderSwitches() {
+    SEL.maintTag.textContent = '维护模式：' + (st.maint ? '已开启' : '未开启');
+    SEL.maintTag.style.color = st.maint ? 'var(--warn)' : 'var(--muted)';
+    SEL.maintTag.style.borderColor = st.maint ? 'var(--warn)' : 'var(--line)';
+    SEL.voteTag.textContent = '投票：' + (st.vote === null ? '未知' : (st.vote ? '开放中' : '已暂停'));
+    SEL.voteTag.style.color = st.vote ? 'var(--ok)' : 'var(--bad)';
+    SEL.voteTag.style.borderColor = st.vote ? 'var(--ok)' : 'var(--bad)';
+  }
+  function syncVote() {
+    XH.api('/api/rank').then(function (r) {
+      if (r.ok && r.data) { st.vote = !!r.data.vote_open; renderSwitches(); }
+    }).catch(function () {});
+  }
+
+  // ---- 审核操作 ----
+  function checkedIds() {
+    var out = [];
+    Array.prototype.forEach.call(SEL.pendingList.querySelectorAll('.pchk'), function (b) {
+      if (b.checked) { out.push(b.getAttribute('data-id')); }
+    });
+    return out;
+  }
+  function updateSelCount() {
+    var n = 0;
+    Array.prototype.forEach.call(SEL.pendingList.querySelectorAll('.pchk'), function (b) { if (b.checked) { n++; } });
+    SEL.selCount.textContent = String(n);
+  }
+  function approve(id, btn) {
+    if (btn) { btn.disabled = true; }
+    post('/api/admin/tracks', { action: 'approve', id: id }).then(function (d) {
+      if (btn) { btn.disabled = false; }
+      if (d) { XH.toast('已通过'); loadAll(); }
+    });
+  }
+  function reject(id) {
+    var reason = prompt('拒绝理由（可选，会写进记录）：', '不符合投稿要求');
+    if (reason === null) { return; }
+    post('/api/admin/tracks', { action: 'reject', id: id, reason: reason }).then(function (d) {
+      if (d) { XH.toast('已拒绝'); loadAll(); }
+    });
+  }
+  function delTrack(id) {
+    if (!confirm('确认删除这条作品？此操作不可恢复。')) { return; }
+    post('/api/admin/tracks', { action: 'delete', id: id }).then(function (d) {
+      if (d) { XH.toast('已删除'); loadAll(); }
+    });
+  }
+  function unban(ip) {
+    if (!confirm('确认解封 ' + ip + ' ？')) { return; }
+    post('/api/admin/ban', { ip: ip, action: 'unban' }).then(function (d) {
+      if (d) { XH.toast('已解封 ' + ip); loadAll(); }
+    });
+  }
+  function copyBday(id) {
+    copyText(location.origin + '/birthday.html?token=' + encodeURIComponent(id)).then(function (ok) {
+      XH.toast(ok ? '已复制祝福页链接' : '复制失败，请手动复制', !ok);
+    });
+  }
+  function removeBday(id) {
+    if (!confirm('确认删除这条生日祝福？删除后链接立即失效。')) { return; }
+    post('/api/admin/birthday', { action: 'remove', id: id }).then(function (d) {
+      if (d) { XH.toast('已删除'); loadAll(); }
+    });
+  }
+
+  // ---- 批量导入 ----
+  function parseImport() {
+    var lines = (SEL.impText.value || '').split(/\r?\n/);
+    var items = [];
+    Array.prototype.forEach.call(lines, function (ln) {
+      var s = ln.trim();
+      if (!s) { return; }
+      var m = s.match(/BV[0-9A-Za-z]{8,}/);
+      var bv = m ? m[0] : s.split(/\s+/)[0];
+      if (!bv) { return; }
+      items.push({ bv: bv, author: '', title: '' });
+    });
+    return items;
+  }
+  function refreshImpCount() {
+    SEL.impCount.textContent = '解析到 ' + parseImport().length + ' 个 BV 号';
+  }
+
+  // ---- 事件绑定 ----
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.getAttribute) { return; }
+    var cls = t.getAttribute('class') || '';
+    if (cls.indexOf('p-ok') >= 0) { approve(t.getAttribute('data-id'), t); }
+    else if (cls.indexOf('p-no') >= 0) { reject(t.getAttribute('data-id')); }
+    else if (cls.indexOf('l-del') >= 0) { delTrack(t.getAttribute('data-id')); }
+    else if (cls.indexOf('unban') >= 0) { unban(t.getAttribute('data-ip')); }
+    else if (cls.indexOf('b-copy') >= 0) { copyBday(t.getAttribute('data-id')); }
+    else if (cls.indexOf('b-del') >= 0) { removeBday(t.getAttribute('data-id')); }
+  });
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t && t.getAttribute && (t.getAttribute('class') || '').indexOf('pchk') >= 0) { updateSelCount(); }
+  });
+
+  XH.$('#refresh').addEventListener('click', function () {
+    if (admin) { loadAll(); } else { loadMe(); }
+  });
+  SEL.logout.addEventListener('click', function () {
+    XH.api('/api/admin/logout', { json: {} }).then(function (r) {
+      var d = r.data || {};
+      admin = false; setAuth(false);
+      XH.toast(r.ok && d.ok ? '已退出登录' : (d.error || '已退出登录'), !(r.ok && d.ok));
+    }).catch(function () { admin = false; setAuth(false); XH.toast('已退出登录'); });
+  });
+
+  SEL.loginBtn.addEventListener('click', doLogin);
+  SEL.pw.addEventListener('keydown', function (e) { if (e.key === 'Enter') { doLogin(); } });
+
+  SEL.copyBv.addEventListener('click', function () {
+    var b = SEL.copyBv;
+    b.disabled = true; b.textContent = '复制中…';
+    post('/api/admin/bv', { action: 'copy' }).then(function (d) {
+      b.disabled = false; b.textContent = '复制全部 BV 号';
+      if (!d) { return; }
+      var bvs = d.bvs || '';
+      if (!bvs) { XH.toast('没有可复制的 BV 号', true); return; }
+      copyText(bvs).then(function (ok) {
+        var n = bvs.split(',').length;
+        SEL.liveCount.textContent = XH.fmt(n);
+        XH.toast(ok ? ('已复制 ' + n + ' 个 BV 号') : ('复制失败，请手动选择：' + bvs), !ok);
+      });
+    });
+  });
+
+  SEL.quickBtn.addEventListener('click', function () {
+    var bv = SEL.qBv.value.trim(), author = SEL.qAuthor.value.trim(), title = SEL.qTitle.value.trim();
+    if (!bv || !author || !title) { XH.toast('请填写 BV 号、作者名和视频名', true); return; }
+    if (!/^BV[0-9A-Za-z]{8,}$/.test(bv)) { XH.toast('BV 号格式不对，示例：BV1xx1234567', true); return; }
+    var b = SEL.quickBtn;
+    b.disabled = true; b.textContent = '上架中…';
+    post('/api/admin/bv', { action: 'quick', bv: bv, author: author, title: title }).then(function (d) {
+      b.disabled = false; b.textContent = '＋ 直接上架';
+      if (!d) { return; }
+      SEL.qBv.value = ''; SEL.qAuthor.value = ''; SEL.qTitle.value = '';
+      XH.toast('已上架'); loadAll();
+    });
+  });
+
+  SEL.impText.addEventListener('input', refreshImpCount);
+  SEL.impBtn.addEventListener('click', function () {
+    var items = parseImport();
+    if (!items.length) { XH.toast('请先粘贴 BV 号', true); return; }
+    var b = SEL.impBtn;
+    b.disabled = true; b.textContent = '导入中…';
+    post('/api/admin/import', { items: items, direct: SEL.impDirect.checked }).then(function (d) {
+      b.disabled = false; b.textContent = '导入';
+      if (!d) { return; }
+      SEL.impText.value = ''; refreshImpCount();
+      XH.toast('已导入 ' + XH.fmt(d.count) + ' 首'); loadAll();
+    });
+  });
+
+  SEL.selAll.addEventListener('change', function () {
+    var on = SEL.selAll.checked;
+    Array.prototype.forEach.call(SEL.pendingList.querySelectorAll('.pchk'), function (b) { b.checked = on; });
+    updateSelCount();
+  });
+  SEL.bulkOk.addEventListener('click', function () {
+    var ids = checkedIds();
+    if (!ids.length) { XH.toast('请先勾选要操作的作品', true); return; }
+    post('/api/admin/tracks', { action: 'bulk', ids: ids, decision: 'approve' }).then(function (d) {
+      if (d) { XH.toast('已批量通过 ' + ids.length + ' 首'); loadAll(); }
+    });
+  });
+  SEL.bulkNo.addEventListener('click', function () {
+    var ids = checkedIds();
+    if (!ids.length) { XH.toast('请先勾选要操作的作品', true); return; }
+    var reason = prompt('批量拒绝 ' + ids.length + ' 首，请填写理由（可选）：', '');
+    if (reason === null) { return; }
+    post('/api/admin/tracks', { action: 'bulk', ids: ids, decision: 'reject', reason: reason }).then(function (d) {
+      if (d) { XH.toast('已批量拒绝 ' + ids.length + ' 首'); loadAll(); }
+    });
+  });
+
+  SEL.maintBtn.addEventListener('click', function () {
+    var on = !st.maint;
+    post('/api/admin/maintenance', { on: on }).then(function (d) {
+      if (!d) { return; }
+      st.maint = on; renderSwitches();
+      XH.toast('维护模式：' + (on ? '已开启' : '未开启')); loadAll();
+    });
+  });
+  SEL.voteBtn.addEventListener('click', function () {
+    var open = !(st.vote === true);
+    post('/api/admin/vote', { open: open }).then(function (d) {
+      if (!d) { return; }
+      st.vote = open; renderSwitches();
+      XH.toast('投票：' + (open ? '已开放' : '已暂停')); loadAll();
+    });
+  });
+  SEL.clearReject.addEventListener('click', function () {
+    if (!confirm('确认清除全部「已拒绝」记录？此操作不可恢复。')) { return; }
+    post('/api/admin/clear_rejected', {}).then(function (d) {
+      if (d) { XH.toast('已清除已拒绝记录'); loadAll(); }
+    });
+  });
+  SEL.backupBtn.addEventListener('click', function () {
+    var b = SEL.backupBtn;
+    b.disabled = true; b.textContent = '导出中…';
+    post('/api/admin/backup', {}).then(function (d) {
+      b.disabled = false; b.textContent = '导出备份 JSON';
+      if (!d) { return; }
+      var payload = d.data != null ? d.data : d;
+      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'xinghe-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      XH.toast('备份已导出');
+    });
+  });
+  SEL.bcSend.addEventListener('click', function () {
+    var text = SEL.bcText.value.trim();
+    if (!text) { XH.toast('广播内容不能为空', true); return; }
+    post('/api/admin/broadcast', { text: text }).then(function (d) {
+      if (!d) { return; }
+      SEL.bcText.value = '';
+      XH.toast('广播已发送'); loadAll();
+    });
+  });
+  SEL.annBtn.addEventListener('click', function () {
+    var content = SEL.annText.value.trim();
+    if (!content) { XH.toast('公告内容不能为空', true); return; }
+    post('/api/admin/announce', { content: content }).then(function (d) {
+      if (!d) { return; }
+      SEL.annText.value = '';
+      XH.toast('公告已发布'); loadAll();
+    });
+  });
+  SEL.banBtn.addEventListener('click', function () {
+    var ip = SEL.banIp.value.trim(), reason = SEL.banReason.value.trim();
+    var sec = parseInt(SEL.banTtl.value, 10) || 0;
+    if (!ip) { XH.toast('请填写 IP 地址', true); return; }
+    if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(ip)) { XH.toast('IP 格式不对，示例：123.45.67.89', true); return; }
+    post('/api/admin/ban', { ip: ip, until: untilIso(sec), reason: reason }).then(function (d) {
+      if (!d) { return; }
+      SEL.banIp.value = ''; SEL.banReason.value = '';
+      XH.toast('已封禁 ' + ip); loadAll();
+    });
+  });
+
+  // ---- 初始化 ----
+  var THEMES = XH.THEMES || ['classic'];
+  SEL.themeSel.innerHTML = THEMES.map(function (t) {
+    return '<option value="' + t + '">' + t + '</option>';
+  }).join('');
+  SEL.themeSel.value = XH.getTheme();
+  SEL.themeSel.addEventListener('change', function () { XH.applyTheme(SEL.themeSel.value); });
+  refreshImpCount();
+  renderSwitches();
+  loadMe();
+})();
+</script>
+</body></html>

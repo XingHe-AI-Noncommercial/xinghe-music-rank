@@ -1,0 +1,64 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e0e12"><title>收件箱 · 星河音浪榜</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head><body>
+<div class="topbar">
+  <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
+  <span class="badge">v1.15</span>
+</div>
+<div class="wrap">
+  <div class="row" style="justify-content:space-between;margin:6px 0 4px">
+    <div>
+      <h2 style="margin:0">收件箱</h2>
+      <div class="hint">系统消息与通知</div>
+    </div>
+    <button class="btn ghost" id="readAll">全部标为已读</button>
+  </div>
+  <div id="list"></div>
+  <div class="empty" id="empty" style="display:none">暂无消息</div>
+</div>
+<div class="footer">星河音浪榜 · 为这两周留一颗星<br>© 2026 · v1.15 · MIT License</div>
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  var list = XH.$('#list'), empty = XH.$('#empty'), readAll = XH.$('#readAll');
+  var items = [];
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function timeText(s) {
+    if (!s) return '';
+    var d = new Date(s);
+    if (isNaN(d.getTime())) return s;
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function render() {
+    if (!items.length) { empty.style.display = 'block'; list.innerHTML = ''; return; }
+    list.innerHTML = items.map(function (it) {
+      var tag = it.read ? '' : '<span class="tag on">未读</span>';
+      return '<div class="list-item"><div class="n">' +
+        '<div class="title">' + XH.esc(it.title) + '</div>' +
+        '<div class="meta">' + XH.esc(timeText(it.created_at)) + '</div>' +
+        '<div class="muted" style="margin-top:4px;white-space:pre-wrap">' + XH.esc(it.body || '') + '</div>' +
+        '</div>' + tag + '</div>';
+    }).join('');
+  }
+  function load() {
+    XH.api('/api/inbox').then(function (r) {
+      if (!r.ok) { XH.toast((r.data && r.data.error) || '出错了', true); return; }
+      items = (r.data && r.data.items) || [];
+      render();
+    }).catch(function () { XH.toast('出错了', true); });
+  }
+  readAll.onclick = function () {
+    var ids = items.filter(function (it) { return !it.read; }).map(function (it) { return it.id; });
+    if (!ids.length) { XH.toast('没有未读消息'); return; }
+    XH.api('/api/inbox', { json: { ids: ids } }).then(function (r) {
+      if (!r.ok) { XH.toast((r.data && r.data.error) || '出错了', true); return; }
+      XH.toast('已全部标为已读');
+      load();
+    }).catch(function () { XH.toast('出错了', true); });
+  };
+  load();
+})();
+</script>
+</body></html>

@@ -1,0 +1,42 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e0e12"><title>星河音浪榜 · 公告栏</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head><body>
+<div class="topbar">
+  <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
+  <span class="badge">v1.15</span>
+  <div class="right"><button class="btn ghost" id="refresh">⟳ 刷新</button></div>
+</div>
+<div class="wrap">
+  <a class="back" href="/">← 返回首页</a>
+  <div class="card">
+    <h2>📢 公告栏</h2>
+    <div class="sub">来自星河音浪榜的最新消息，新公告在前。</div>
+  </div>
+  <div id="list"></div>
+  <div id="empty" class="empty" style="display:none">暂无公告。</div>
+  <div class="footer">星河音浪榜 · v1.15</div>
+</div>
+<script src="/assets/app.js"></script>
+<script>
+(function(){
+  var list = XH.$('#list'), empty = XH.$('#empty');
+  function load(){
+    XH.api('/api/notice').then(function(r){
+      if (!(r.ok && r.data)) { XH.toast((r.data && r.data.error) || '加载失败', true); return; }
+      var items = r.data.items || [];
+      empty.style.display = items.length ? 'none' : 'block';
+      list.innerHTML = items.map(function(n){
+        var t = n.created_at ? new Date(n.created_at).toLocaleString('zh-CN') : '';
+        return '<div class="card"><div class="row"><span class="tag on">📢</span>' +
+          '<span class="muted" style="font-size:12px">' + XH.esc(t) + '</span></div>' +
+          '<p style="margin:8px 0 0">' + XH.esc(n.content) + '</p></div>';
+      }).join('');
+    }).catch(function(){ XH.toast('加载失败', true); });
+  }
+  XH.$('#refresh').addEventListener('click', load);
+  load();
+})();
+</script>
+</body></html>

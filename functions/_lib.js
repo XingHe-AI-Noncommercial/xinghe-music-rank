@@ -1,0 +1,105 @@
+// ---- 星河音浪榜 · 核心库（周期 / IP / 会话 / 封禁 / 设置 / B站） ----
+
+export function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  });
+}
+export function fail(msg, status = 400) {
+  return json({ ok: false, error: msg }, status);
+}
+
+export function getIP(request) {
+  const h = request.headers || {};
+  return (h.get && (h.get('cf-connecting-ip') || h.get('x-forwarded-for') || '').split(',')[0].trim()) || '0.0.0.0';
+}
+
+// 双周周期：以 2024-01-01（周一）为原点，每 14 天一个周期，周期标识为起始日 YYYY-MM-DD
+const EP = Date.UTC(2024, 0, 1);
+export function periodStart(iso) {
+  const d = new Date(iso);
+  const dow = (d.getUTCDay() + 6) % 7;
+  const mon = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - dow));
+  const days = Math.floor((mon.getTime() - EP) / 86400000);
+  const bi = Math.floor(days / 14);
+  return new Date(EP + bi * 14 * 86400000).toISOString().slice(0, 10);
+}
+
+// 掩码 BV：BV1xx1234567 → BV1xx***67
+export function maskBv(bv) {
+  if (!bv) return '';
+  if (bv.length <= 6) return bv.slice(0, 2) + '***';
+  return bv.slice(0, 5) + '***' + bv.slice(-2);
+}
+
+export async function getSetting(env, key, def = null) {
+  const r = await env.DB.prepare('SELECT value FROM settings WHERE key=?').bind(key).first();
+  return r ? r.value : def;
+}
+export async function setSetting(env, key, value) {
+  await env.DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(key, value).run();
+}
+export async function isBanned(env, ip) {
+  const r = await env.DB.prepare('SELECT until FROM ip_bans WHERE ip=? ORDER BY id DESC LIMIT 1').bind(ip).first();
+  if (!r) return false;
+  if (!r.until) return true;
+  return new Date(r.until).getTime() > Date.now();
+}
+
+// ---- 管理员会话（cookie 签名） ----
+const enc = (s) => new TextEncoder().encode(s);
+function b64u(bytes) { return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function b64d(str) { const b = atob(str.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(str.length / 4) * 4, '=')); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+async function hmac(data, secret) {
+  const key = await crypto.subtle.importKey('raw', enc(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', key, enc(data)));
+}
+async function sign(payload, secret) {
+  const sig = b64u(await hmac(payload, secret));
+  return payload + '.' + sig;
+}
+async function verify(token, secret) {
+  const i = token.lastIndexOf('.');
+  if (i < 0) return null;
+  const payload = token.slice(0, i), sig = token.slice(i + 1);
+  const expect = b64u(await hmac(payload, secret));
+  if (sig !== expect) return null;
+  try { return JSON.parse(payload); } catch { return null; }
+}
+export async function login(env, password) {
+  const ok = password === (await getSetting(env, '__admin_password', ''));
+  return ok;
+}
+export async function issueSession(env, request) {
+  const secret = (await getSetting(env, '__session_secret', '')) || 'xinghe-secret';
+  const payload = JSON.stringify({ i: getIP(request), e: Date.now() + 86400000 * 7 });
+  const token = await sign(payload, secret);
+  return token;
+}
+export async function requireAdmin(env, request) {
+  const cookie = request.headers.get('cookie') || '';
+  const m = cookie.match(/(?:^|;\s*)xh_session=([^;]+)/);
+  if (!m) return false;
+  const secret = (await getSetting(env, '__session_secret', '')) || 'xinghe-secret';
+  const p = await verify(decodeURIComponent(m[1]), secret);
+  if (!p || p.e < Date.now()) return false;
+  const ok = await login(env, (await getSetting(env, '__admin_password', '')));
+  return p.i === getIP(request) && ok;
+}
+
+// ---- B站 元数据 ----
+export async function biliMeta(bv) {
+  const api = 'https://api.bilibili.com/x/web-interface/view?bvid=' + encodeURIComponent(bv);
+  const r = await fetch(api, { headers: { 'user-agent': 'Mozilla/5.0', referer: 'https://www.bilibili.com' } });
+  const j = await r.json();
+  if (j.code !== 0 || !j.data) return null;
+  return { author: j.data.owner && j.data.owner.name, title: j.data.title, cover: j.data.pic, url: j.data.bvid ? ('https://www.bilibili.com/video/' + j.data.bvid) : '' };
+}
+
+export function safe(fn) {
+  return async function (ctx) {
+    try { return await fn(ctx); }
+    catch (e) { return fail((e && e.message) || '内部错误', 500); }
+  };
+}

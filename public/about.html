@@ -1,0 +1,47 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e0e12"><title>关于 · 星河音浪榜</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head><body>
+<div class="topbar">
+  <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
+  <span class="badge">v1.15</span>
+</div>
+<div class="wrap">
+  <div class="card">
+    <h2>关于</h2>
+    <div class="sub">星河音浪榜 · v1.15</div>
+    <div class="hero" style="padding:10px 0 4px">
+      <div class="star">✦</div>
+      <h1 style="font-size:24px">星河音浪榜</h1>
+      <p>一个每两周清空的 B 站视频投稿榜单</p>
+    </div>
+  </div>
+  <div class="card">
+    <h2>更新日志</h2>
+    <div class="sub">近期更新</div>
+    <div id="logs"></div>
+  </div>
+  <div class="card">
+    <h2>联系</h2>
+    <div class="sub">问题反馈与建议</div>
+    <div class="list-item"><div class="n"><div class="title">邮箱</div><div class="meta">xinghe-ai@outlook.com</div></div></div>
+    <div class="list-item"><div class="n"><div class="title">QQ</div><div class="meta">3943331485</div></div></div>
+  </div>
+</div>
+<div class="footer">星河音浪榜 · 为这两周留一颗星<br>© 2026 · v1.15 · MIT License</div>
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  var logs = [
+    ['v1.15', '每两周文案统一，榜单节奏更清晰'],
+    ['v1.14.9', '维护界面优化、主题切换修复'],
+    ['v1.14.7', '恢复投票功能、新增配色主题']
+  ];
+  XH.$('#logs').innerHTML = logs.map(function (l) {
+    return '<div class="list-item"><span class="tag on">' + XH.esc(l[0]) + '</span>' +
+      '<div class="n"><div class="meta">' + XH.esc(l[1]) + '</div></div></div>';
+  }).join('');
+})();
+</script>
+</body></html>

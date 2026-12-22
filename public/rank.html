@@ -1,0 +1,71 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e0e12"><title>星河音浪榜 · 本期榜单</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head><body>
+<div class="topbar">
+  <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
+  <span class="badge">v1.15</span>
+  <div class="right"><button class="btn ghost" id="refresh">⟳ 刷新</button></div>
+</div>
+<div class="wrap">
+  <a class="back" href="/">← 返回首页</a>
+  <div class="card">
+    <h2>🏆 本期榜单</h2>
+    <div class="row" style="margin-bottom:6px">
+      <span class="tag" id="period">周期：—</span>
+      <span class="tag" id="voteState">—</span>
+    </div>
+    <div class="hint">每日投票限额：普通票 10 次 · 高级票 5 次（每次普通 +1 分、高级 +3 分）</div>
+  </div>
+  <div id="list"></div>
+  <div id="empty" class="empty" style="display:none">本期还是空的。</div>
+  <div class="footer">星河音浪榜 · v1.15</div>
+</div>
+<script src="/assets/app.js"></script>
+<script>
+(function(){
+  var list = XH.$('#list'), empty = XH.$('#empty');
+  function voteBtn(id, vtype, label, open){
+    return '<button class="btn" data-id="' + id + '" data-vtype="' + vtype + '"' + (open ? '' : ' disabled style="opacity:.5"') + '>' + label + '</button>';
+  }
+  function bindVote(){
+    Array.prototype.forEach.call(list.querySelectorAll('button[data-vtype]'), function(b){
+      b.addEventListener('click', function(){
+        b.disabled = true;
+        XH.api('/api/vote', { json: { id: b.getAttribute('data-id'), vtype: b.getAttribute('data-vtype') } }).then(function(r){
+          b.disabled = false;
+          if (r.ok && r.data && r.data.ok) { XH.toast(r.data.msg || '投票成功'); load(); }
+          else { XH.toast((r.data && r.data.error) || '出错了', true); }
+        }).catch(function(){ b.disabled = false; XH.toast('出错了', true); });
+      });
+    });
+  }
+  function load(){
+    XH.api('/api/rank').then(function(r){
+      if (!(r.ok && r.data)) { XH.toast((r.data && r.data.error) || '加载失败', true); return; }
+      var d = r.data, vs = XH.$('#voteState');
+      XH.$('#period').textContent = '周期：' + (d.period_start || '—');
+      vs.textContent = d.vote_open ? '投票开放中' : '投票已暂停';
+      vs.className = 'tag ' + (d.vote_open ? 'on' : 'bad');
+      var items = d.items || [];
+      empty.style.display = items.length ? 'none' : 'block';
+      list.innerHTML = items.map(function(it){
+        var meta = [it.author, it.bv_mask, (it.plays != null ? it.plays + ' 播放' : '')].filter(Boolean).join(' · ');
+        return '<div class="list-item">' +
+          '<span class="tag on">#' + (it.rank || 0) + '</span>' +
+          '<div class="n"><div class="title">' + XH.esc(it.title) + '</div><div class="meta">' + XH.esc(meta) + '</div></div>' +
+          '<div style="text-align:right"><div class="score">' + XH.fmt(it.score) + '</div>' +
+          '<div class="row" style="justify-content:flex-end;margin-top:6px">' +
+          voteBtn(it.id, 'normal', '🎁 普通票(+1)', d.vote_open) +
+          voteBtn(it.id, 'high', '💎 高级票(+3)', d.vote_open) +
+          '</div></div></div>';
+      }).join('');
+      bindVote();
+    }).catch(function(){ XH.toast('加载失败', true); });
+  }
+  XH.$('#refresh').addEventListener('click', load);
+  load();
+})();
+</script>
+</body></html>

@@ -1,0 +1,26 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e0e12"><title>网站维护中 · 星河音浪榜</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head><body class="th-classic">
+<div class="page" style="display:flex;align-items:center;justify-content:center;min-height:100vh;padding:16px">
+  <div class="hero" style="max-width:560px">
+    <div class="star">🔧</div>
+    <h1>网站维护中</h1>
+    <p>我们正在对站点进行维护升级，请稍后访问</p>
+    <div class="badge" id="tip" style="margin-top:12px;display:inline-block">预计很快恢复</div>
+    <div class="row" style="justify-content:center;margin-top:18px">
+      <button class="btn ghost" id="retry">刷新重试</button>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var tip = document.getElementById('tip'), retry = document.getElementById('retry');
+  var n = new Date();
+  var p = function (x) { return (x < 10 ? '0' : '') + x; };
+  if (tip) tip.textContent = '维护中 · ' + p(n.getHours()) + ':' + p(n.getMinutes());
+  if (retry) retry.onclick = function () { location.reload(); };
+})();
+</script>
+</body></html>

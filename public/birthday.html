@@ -1,0 +1,156 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e0e12"><title>生日祝福 · 星河音浪榜</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head><body class="th-classic">
+<div class="wrap" id="formView">
+  <h2 style="margin:8px 0 4px">生日祝福</h2>
+  <div class="hint">为 TA 生成一张生日祝福页</div>
+  <div class="card">
+    <label class="hint">寿星名字</label>
+    <input class="input" id="fname" placeholder="寿星的名字" maxlength="20">
+    <label class="hint" style="display:block;margin-top:10px">祝福语</label>
+    <textarea class="input" id="fmsg" rows="3" placeholder="写一句祝福…（可选）" maxlength="200"></textarea>
+    <label class="hint" style="display:block;margin-top:10px">生日日期（MM-DD）</label>
+    <input class="input" id="fdate" placeholder="如 06-15" maxlength="5">
+    <label class="hint" style="display:block;margin-top:10px">页面风格</label>
+    <select class="input" id="fstyle">
+      <option value="classic">经典红金</option>
+      <option value="redgold">星空蓝紫</option>
+      <option value="star">粉彩少女</option>
+      <option value="pink">墨绿复古</option>
+      <option value="forest">海盐蓝</option>
+      <option value="neon">霓虹紫</option>
+    </select>
+    <div class="row" style="margin-top:12px">
+      <div class="grow"><label class="hint">底色</label><input type="color" class="input" id="cbg" value="#0e0e12" style="height:42px;padding:4px"></div>
+      <div class="grow"><label class="hint">卡片</label><input type="color" class="input" id="ccard" value="#16161c" style="height:42px;padding:4px"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div class="grow"><label class="hint">主色</label><input type="color" class="input" id="cmain" value="#6d6dff" style="height:42px;padding:4px"></div>
+      <div class="grow"><label class="hint">辅色</label><input type="color" class="input" id="csub" value="#a5a5ff" style="height:42px;padding:4px"></div>
+    </div>
+    <div class="hint" style="margin-top:8px">不想要某个颜色，可以清掉对应输入（可留空使用默认）</div>
+    <button class="btn ok block" id="fsubmit" style="margin-top:14px">生成祝福页</button>
+  </div>
+  <div class="card" id="result" style="display:none">
+    <h2>生成成功</h2>
+    <div class="sub">把下面的链接发给 TA 吧</div>
+    <input class="input" id="rurl" readonly>
+    <div class="row" style="margin-top:10px">
+      <button class="btn block grow" id="rcopy">复制链接</button>
+      <button class="btn ghost" id="rview">预览</button>
+    </div>
+  </div>
+</div>
+
+<div class="page" id="viewView" style="display:none;align-items:center;justify-content:center;min-height:100vh;padding:16px">
+  <div class="card" id="bcard" style="max-width:560px;width:100%;text-align:center;padding:30px 22px">
+    <div class="star">🎂</div>
+    <h1 id="bname" style="font-size:30px;margin:8px 0"></h1>
+    <p id="bmsg" style="font-size:16px;white-space:pre-wrap;color:var(--muted)"></p>
+    <div class="badge" id="bdate" style="margin-top:14px;display:inline-block"></div>
+    <div id="bcount" style="margin-top:12px;font-size:17px;color:var(--accent2);font-weight:800"></div>
+  </div>
+</div>
+
+<div class="footer">星河音浪榜 · 为这两周留一颗星<br>© 2026 · v1.15 · MIT License</div>
+<script src="/assets/app.js"></script>
+<script>
+(function () {
+  var styles = ['classic', 'redgold', 'star', 'pink', 'forest', 'neon'];
+  var q = new URLSearchParams(location.search);
+  var token = q.get('token');
+  var formView = XH.$('#formView'), viewView = XH.$('#viewView');
+  var fname = XH.$('#fname'), fmsg = XH.$('#fmsg'), fdate = XH.$('#fdate'), fstyle = XH.$('#fstyle');
+  var cbgs = XH.$('#cbg'), ccards = XH.$('#ccard'), cmains = XH.$('#cmain'), csubs = XH.$('#csub');
+  var fsubmit = XH.$('#fsubmit'), result = XH.$('#result'), rurl = XH.$('#rurl'), rcopy = XH.$('#rcopy'), rview = XH.$('#rview');
+
+  function parseColors(c) {
+    if (!c) return null;
+    if (typeof c === 'string') { try { c = JSON.parse(c); } catch (e) { return null; } }
+    return c;
+  }
+  function applyColors(c) {
+    if (!c) return;
+    if (c.bg) document.body.style.background = c.bg;
+    if (c.card) { var card = XH.$('#bcard'); if (card) card.style.background = c.card; }
+    if (c.main) document.documentElement.style.setProperty('--accent', c.main);
+    if (c.sub) document.documentElement.style.setProperty('--accent2', c.sub);
+  }
+  function renderView(b) {
+    XH.applyTheme(b.style && styles.indexOf(b.style) >= 0 ? b.style : 'classic');
+    applyColors(parseColors(b.colors));
+    formView.style.display = 'none';
+    viewView.style.display = 'flex';
+    document.title = (b.name ? b.name + ' · 生日祝福' : '生日祝福');
+    XH.$('#bname').textContent = (b.name || '生日快乐');
+    XH.$('#bmsg').textContent = (b.message || '愿你所愿，皆成真。');
+    XH.$('#bdate').textContent = (b.date || '');
+    var cd = XH.$('#bcount');
+    if (b.birthday_today) { cd.textContent = '🎉 生日快乐 🎉'; }
+    else if (b.countdown) { cd.textContent = '距离生日 ' + b.countdown; }
+    else if (b.days_left != null) { cd.textContent = '距离生日还有 ' + b.days_left + ' 天'; }
+    else { cd.textContent = ''; }
+  }
+
+  function loadView() {
+    XH.api('/api/birthday?token=' + encodeURIComponent(token)).then(function (r) {
+      if (!r.ok) { XH.toast((r.data && r.data.error) || '出错了', true); XH.nav('/birthday.html'); return; }
+      renderView(r.data.b || {});
+    }).catch(function () { XH.toast('出错了', true); });
+  }
+
+  function validDate(s) {
+    if (!/^\d{2}-\d{2}$/.test(s)) return false;
+    var m = parseInt(s.slice(0, 2), 10), d = parseInt(s.slice(3, 5), 10);
+    return m >= 1 && m <= 12 && d >= 1 && d <= 31;
+  }
+  function buildColors() {
+    var c = {};
+    if (cbgs.value) c.bg = cbgs.value;
+    if (ccards.value) c.card = ccards.value;
+    if (cmains.value) c.main = cmains.value;
+    if (csubs.value) c.sub = csubs.value;
+    return c;
+  }
+
+  fsubmit.onclick = function () {
+    var name = fname.value.trim();
+    if (!name) { XH.toast('请输入寿星名字', true); return; }
+    var date = fdate.value.trim();
+    if (!validDate(date)) { XH.toast('生日日期格式应为 MM-DD', true); return; }
+    var payload = { name: name, message: fmsg.value.trim(), style: fstyle.value, date: date, colors: buildColors() };
+    fsubmit.disabled = true; fsubmit.textContent = '生成中…';
+    XH.api('/api/birthday', { json: payload }).then(function (r) {
+      fsubmit.disabled = false; fsubmit.textContent = '生成祝福页';
+      if (!r.ok) { XH.toast((r.data && r.data.error) || '出错了', true); return; }
+      var d = r.data || {};
+      var url = d.url || (d.token ? ('/birthday.html?token=' + encodeURIComponent(d.token)) : '');
+      if (!url) { XH.toast('生成失败', true); return; }
+      rurl.value = url;
+      result.style.display = 'block';
+      XH.toast('生成成功');
+    }).catch(function () {
+      fsubmit.disabled = false; fsubmit.textContent = '生成祝福页';
+      XH.toast('出错了', true);
+    });
+  };
+  function fullUrl(u) {
+    if (!u) return '';
+    if (/^https?:\/\//i.test(u)) return u;
+    return location.origin + u;
+  }
+  rcopy.onclick = function () {
+    var u = fullUrl(rurl.value);
+    if (!u) { XH.toast('没有可复制的链接', true); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(u).then(function () { XH.toast('已复制'); }, function () { XH.toast(u, false); });
+    } else { XH.toast(u, false); }
+  };
+  rview.onclick = function () { XH.nav(rurl.value); };
+
+  if (token) { loadView(); } else { formView.style.display = 'block'; }
+})();
+</script>
+</body></html>

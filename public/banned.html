@@ -1,0 +1,42 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e0e12"><title>您已被封禁 · 星河音浪榜</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head><body class="th-classic">
+<div class="page" style="display:flex;align-items:center;justify-content:center;min-height:100vh;padding:16px">
+  <div class="hero" style="max-width:560px">
+    <div class="star">🚫</div>
+    <h1>您已被封禁</h1>
+    <p>由于异常行为，您的 IP 已被暂时封禁</p>
+    <div class="badge" id="left" style="margin-top:12px;display:inline-block">剩余时间：获取中…</div>
+  </div>
+</div>
+<script>
+(function () {
+  var el = document.getElementById('left');
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function fmt(ms) {
+    if (ms <= 0) return '已结束';
+    var s = Math.floor(ms / 1000);
+    var d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    var out = (d > 0 ? d + '天 ' : '') + pad(h) + ':' + pad(m) + ':' + pad(sec);
+    return out;
+  }
+  function show(until) {
+    if (!el) return;
+    if (!until) { el.textContent = '剩余时间：未知'; return; }
+    var t = new Date(until).getTime();
+    if (!isNaN(t)) { el.textContent = '剩余时间：' + fmt(t - Date.now()); return; }
+    el.textContent = '剩余时间：' + until;
+  }
+  try {
+    fetch('/api/ban/check').then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.data && j.data.until != null) show(j.data.until);
+      else if (j && j.until != null) show(j.until);
+      else if (j && j.ok === false && j.error) show(null);
+      else show(null);
+    }).catch(function () { show(null); });
+  } catch (e) { show(null); }
+})();
+</script>
+</body></html>
