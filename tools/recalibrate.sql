@@ -84,3 +84,5 @@ CREATE INDEX IF NOT EXISTS idx_access_ip       ON access_logs(ip);
 INSERT OR IGNORE INTO settings(key,value) VALUES('maintenance','0'),('vote_open','1'),('admin_qq','3943331485'),('contact_email','xinghe-ai@outlook.com');
 
 ALTER TABLE tracks ADD COLUMN title_ja TEXT;
+
+ALTER TABLE tracks ADD COLUMN artist TEXT;
