@@ -1,11 +1,3 @@
--- 星河音浪榜 · 数据库重校准（一次粘贴即可）
--- 适用：目标 D1 已存在旧版表结构（会报 no such column: period 等错误）。
--- 做法：先清空旧表，再全量重建，无需再单独跑 migrations/0001_init.sql。
--- ⚠️ 破坏性：会删除 tracks / votes / ip_bans / announcements / inbox /
---       birthdays / settings / access_logs 的全部数据。全新数据库请改用
---       migrations/0001_init.sql，不要用本文件。
--- 本文件由 reset_recalibrate.sql + 0001_init.sql 生成；0001 变更后请重新生成。
-
 DROP TABLE IF EXISTS tracks;
 DROP TABLE IF EXISTS votes;
 DROP TABLE IF EXISTS ip_bans;
@@ -16,8 +8,6 @@ DROP TABLE IF EXISTS settings;
 DROP TABLE IF EXISTS access_logs;
 DROP TABLE IF EXISTS _wrangler_migrations;
 
--- 星河音浪榜 · 精简版 —— 全量初始结构（0001）
--- 每两周（双周周一 00:00 北京时间）重置一次周期
 CREATE TABLE IF NOT EXISTS tracks (
   id            TEXT PRIMARY KEY,
   bv            TEXT NOT NULL,

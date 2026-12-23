@@ -1,5 +1,3 @@
--- 星河音浪榜 · 精简版 —— 全量初始结构（0001）
--- 每两周（双周周一 00:00 北京时间）重置一次周期
 CREATE TABLE IF NOT EXISTS tracks (
   id            TEXT PRIMARY KEY,
   bv            TEXT NOT NULL,
