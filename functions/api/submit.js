@@ -1,13 +1,14 @@
 // ---- 投稿 ----
-import { json, fail, getIP, periodStart, biliMeta, safe } from '../_lib.js';
+import { json, fail, getIP, periodStart, biliMeta, resolveBv, safe } from '../_lib.js';
 import { guard, todayStart } from './_guard.js';
 
 async function _post({ env, request }) {
   const g = await guard(env, request);
   if (g) return g;
   let body; try { body = await request.json(); } catch { return fail('无效请求'); }
-  const bv = String(body.bv || '').trim();
-  if (!bv) return fail('请填写BV号');
+  let bv = String(body.bv || '').trim();
+  if (!bv) bv = (await resolveBv(body.url || '')) || '';
+  if (!bv) return fail('请填写BV号或视频链接');
   const ip = getIP(request);
   const day = todayStart();
   const cnt = (await env.DB.prepare('SELECT COUNT(*) AS c FROM tracks WHERE owner_ip=? AND created_at>=?').bind(ip, day).first()).c;

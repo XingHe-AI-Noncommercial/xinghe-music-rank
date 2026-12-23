@@ -15,7 +15,7 @@
     <div class="sub">提交你的 B 站视频，审核通过后进入本期榜单。每天每 IP 限投 1 个。</div>
     <div id="form">
       <div class="row" style="margin-bottom:10px">
-        <input class="input grow" id="bv" placeholder="BV 号，如 BV1xx1234567" autocomplete="off">
+        <input class="input grow" id="bv" placeholder="BV 号或视频链接，如 BV1xx1234567 或 https://b23.tv/xxx" autocomplete="off">
       </div>
       <div class="row" style="margin-bottom:10px">
         <input class="input grow" id="author" placeholder="作者名" autocomplete="off">
@@ -36,10 +36,12 @@
   var btn = XH.$('#submitBtn');
   btn.addEventListener('click', function(){
     var bv = XH.$('#bv').value.trim(), author = XH.$('#author').value.trim(), title = XH.$('#title').value.trim();
-    if (!bv || !author || !title) { XH.toast('请填写 BV 号、作者名和视频名', true); return; }
-    if (!/^BV[0-9A-Za-z]{8,}$/.test(bv)) { XH.toast('BV 号格式不对，示例：BV1xx1234567', true); return; }
+    var isBv = /^BV[0-9A-Za-z]{8,}$/.test(bv), isUrl = /^https?:\/\//.test(bv);
+    if (!bv || (!isBv && !isUrl)) { XH.toast('请填写 BV 号或视频链接', true); return; }
+    var payload = isBv ? { bv: bv } : { url: bv };
+    payload.author = author; payload.title = title;
     btn.disabled = true; btn.textContent = '提交中…';
-    XH.api('/api/submit', { json: { bv: bv, author: author, title: title } }).then(function(r){
+    XH.api('/api/submit', { json: payload }).then(function(r){
       btn.disabled = false; btn.textContent = '提交审核';
       if (r.ok && r.data && r.data.ok) {
         XH.$('#form').style.display = 'none';

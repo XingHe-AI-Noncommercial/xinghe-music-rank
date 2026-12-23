@@ -408,16 +408,17 @@
       var s = ln.trim();
       if (!s) { return; }
       var m = s.match(/BV[0-9A-Za-z]{8,}/);
-      if (!m) { return; }
       var parts = s.split('|').map(function (p) { return p.trim(); });
       if (parts.length >= 3) {
         var link = '';
         for (var i = 0; i < parts.length; i++) { if (/^https?:\/\//.test(parts[i])) { link = parts[i]; break; } }
         if (!link && parts.length >= 5) { link = parts[4]; }
+        if (!m && !link) { return; }
         var artist = parts[2] || '';
-        items.push({ bv: m[0], title: parts[0] || '', title_ja: parts[1] || '', artist: artist, singer: parts[3] || '', author: artist, url: link });
+        items.push({ bv: m ? m[0] : '', title: parts[0] || '', title_ja: parts[1] || '', artist: artist, singer: parts[3] || '', author: artist, url: link });
         return;
       }
+      if (!m) { return; }
       items.push({ bv: m[0], author: '', title: '' });
     });
     return items;

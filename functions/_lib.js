@@ -97,6 +97,27 @@ export async function biliMeta(bv) {
   return { author: j.data.owner && j.data.owner.name, title: j.data.title, cover: j.data.pic, url: j.data.bvid ? ('https://www.bilibili.com/video/' + j.data.bvid) : '' };
 }
 
+// 从任意输入（BV 号 / 视频链接 / b23.tv 短链 / av 号链接）解析出 BV 号
+export async function resolveBv(input) {
+  const s = String(input || '').trim();
+  if (!s) return null;
+  const m = s.match(/BV[0-9A-Za-z]{8,}/);
+  if (m) return m[0];
+  if (!/^https?:\/\//.test(s)) return null;
+  try {
+    const r = await fetch(s, { redirect: 'follow', headers: { 'user-agent': 'Mozilla/5.0' } });
+    const url = r.url || s;
+    const m2 = url.match(/BV[0-9A-Za-z]{8,}/);
+    if (m2) return m2[0];
+    const av = url.match(/\/video\/av(\d+)/) || url.match(/[?&]aid=(\d+)/);
+    if (av) {
+      const j = await (await fetch('https://api.bilibili.com/x/web-interface/view?aid=' + av[1], { headers: { 'user-agent': 'Mozilla/5.0' } })).json();
+      if (j.code === 0 && j.data && j.data.bvid) return j.data.bvid;
+    }
+  } catch {}
+  return null;
+}
+
 export function safe(fn) {
   return async function (ctx) {
     try { return await fn(ctx); }
