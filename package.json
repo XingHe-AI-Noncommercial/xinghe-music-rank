@@ -1,7 +1,7 @@
 {
   "name": "xinghe-music-rank",
   "type": "module",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "description": "星河音浪榜 · 精简版 —— 每两周清空的 B 站视频投稿榜",
   "license": "MIT"
 }

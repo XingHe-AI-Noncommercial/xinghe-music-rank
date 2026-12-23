@@ -33,6 +33,26 @@ export function maskBv(bv) {
   return bv.slice(0, 5) + '***' + bv.slice(-2);
 }
 
+// ---- 四键互动（复古计分：1播放=1万 · 1点赞=2万 · 1收藏=3万 · 1投币=4万） ----
+export const KINDS = ['play', 'like', 'collect', 'coin'];
+export const UNIT = { play: 10000, like: 20000, collect: 30000, coin: 40000 };
+export const DAILY = { play: 10, like: 5, collect: 3, coin: 1 };
+
+// 单首禁票：vote_banned=1 且（永久 或 未到解封时间）
+export function isBannedNow(voteBanned, until) {
+  if (!voteBanned) return false;
+  if (!until) return true;
+  const t = new Date(until).getTime();
+  return Number.isNaN(t) ? true : t > Date.now();
+}
+
+// 快速投票：每天北京时间 12:00–12:02，所有互动得分 ×3
+export function isFastVote() {
+  const n = new Date();
+  const min = ((n.getUTCHours() + 8) % 24) * 60 + n.getUTCMinutes();
+  return min >= 720 && min < 722;
+}
+
 export async function getSetting(env, key, def = null) {
   const r = await env.DB.prepare('SELECT value FROM settings WHERE key=?').bind(key).first();
   return r ? r.value : def;

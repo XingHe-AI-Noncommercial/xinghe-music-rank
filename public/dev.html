@@ -276,7 +276,7 @@
     XH.api('/api/admin/tracks?status=pending').then(function (r) {
       var d = r.data || {};
       if (!(r.ok && d.ok)) { return; }
-      store.pending = d.tracks || [];
+      store.pending = d.items || [];
       var items = store.pending;
       SEL.pendingEmpty.style.display = items.length ? 'none' : 'block';
       SEL.pendingList.innerHTML = items.map(function (t) {
@@ -290,14 +290,17 @@
     XH.api('/api/admin/tracks?status=approved').then(function (r) {
       var d = r.data || {};
       if (!(r.ok && d.ok)) { return; }
-      store.live = d.tracks || [];
+      store.live = d.items || [];
       SEL.liveTotal.textContent = XH.fmt(store.live.length);
       SEL.liveEmpty.style.display = store.live.length ? 'none' : 'block';
       SEL.liveList.innerHTML = store.live.map(function (t) {
-        var meta = [t.author, t.bv].filter(Boolean).join(' · ');
+        var meta = [t.author, t.bv, t.vote_banned ? (t.vote_ban_until ? ('⛔ 禁票至 ' + fmtDate(t.vote_ban_until)) : '⛔ 禁票(永久)') : ''].filter(Boolean).join(' · ');
         return '<div class="list-item" style="flex-wrap:wrap">' +
           '<div class="n"><div class="title">' + XH.esc(t.title) + '</div><div class="meta">' + XH.esc(meta) + '</div></div>' +
-          '<div class="score">' + XH.fmt(t.score) + '</div>' +
+          '<div class="score">' + XH.fmt(t.live_score != null ? t.live_score : t.score) + (t.adjust_points ? ' <small style="color:var(--muted)">(改 ' + XH.fmt(t.adjust_points) + ')</small>' : '') + '</div>' +
+          '<button class="btn ghost l-adj" data-id="' + escAttr(t.id) + '">✎ 改分</button>' +
+          '<button class="btn ghost l-ban" data-id="' + escAttr(t.id) + '">⛔ 禁票</button>' +
+          '<button class="btn ghost l-unban" data-id="' + escAttr(t.id) + '">✅ 解禁</button>' +
           '<button class="btn ghost l-del" data-id="' + escAttr(t.id) + '">🗑 删除</button>' +
           '</div>';
       }).join('');
@@ -382,6 +385,34 @@
       if (d) { XH.toast('已删除'); loadAll(); }
     });
   }
+  function adjustTrack(id) {
+    var v = prompt('改分：设置这首的手动加减分（负数为扣分，会替换之前设的手动改分）', '0');
+    if (v === null) { return; }
+    var n = parseInt(v, 10);
+    if (isNaN(n)) { XH.toast('分数不是数字', true); return; }
+    post('/api/admin/tracks', { action: 'adjust', id: id, points: n }).then(function (d) {
+      if (d) { XH.toast('已改分'); loadAll(); }
+    });
+  }
+  function banTrack(id) {
+    var days = prompt('禁票天数（留空 = 永久禁票；填数字 = 到期自动解禁）', '');
+    if (days === null) { return; }
+    var until = '';
+    if (String(days).trim() !== '') {
+      var n = parseInt(days, 10);
+      if (isNaN(n) || n <= 0) { XH.toast('天数不正确', true); return; }
+      until = new Date(Date.now() + n * 86400000).toISOString();
+    }
+    post('/api/admin/tracks', { action: 'ban', id: id, until: until }).then(function (d) {
+      if (d) { XH.toast('已禁票'); loadAll(); }
+    });
+  }
+  function unbanTrack(id) {
+    if (!confirm('确认解禁这首的投票？')) { return; }
+    post('/api/admin/tracks', { action: 'unban', id: id }).then(function (d) {
+      if (d) { XH.toast('已解禁'); loadAll(); }
+    });
+  }
   function unban(ip) {
     if (!confirm('确认解封 ' + ip + ' ？')) { return; }
     post('/api/admin/ban', { ip: ip, action: 'unban' }).then(function (d) {
@@ -435,6 +466,9 @@
     if (cls.indexOf('p-ok') >= 0) { approve(t.getAttribute('data-id'), t); }
     else if (cls.indexOf('p-no') >= 0) { reject(t.getAttribute('data-id')); }
     else if (cls.indexOf('l-del') >= 0) { delTrack(t.getAttribute('data-id')); }
+    else if (cls.indexOf('l-adj') >= 0) { adjustTrack(t.getAttribute('data-id')); }
+    else if (cls.indexOf('l-ban') >= 0) { banTrack(t.getAttribute('data-id')); }
+    else if (cls.indexOf('l-unban') >= 0) { unbanTrack(t.getAttribute('data-id')); }
     else if (cls.indexOf('unban') >= 0) { unban(t.getAttribute('data-ip')); }
     else if (cls.indexOf('b-copy') >= 0) { copyBday(t.getAttribute('data-id')); }
     else if (cls.indexOf('b-del') >= 0) { removeBday(t.getAttribute('data-id')); }

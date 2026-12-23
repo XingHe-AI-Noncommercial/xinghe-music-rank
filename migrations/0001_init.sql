@@ -14,6 +14,9 @@ CREATE TABLE IF NOT EXISTS tracks (
   score         INTEGER NOT NULL DEFAULT 0,
   likes         INTEGER NOT NULL DEFAULT 0,
   plays         INTEGER NOT NULL DEFAULT 0,
+  vote_banned   INTEGER NOT NULL DEFAULT 0,
+  vote_ban_until TEXT,
+  adjust_points INTEGER NOT NULL DEFAULT 0,
   period        TEXT NOT NULL,
   created_at    TEXT NOT NULL
 );

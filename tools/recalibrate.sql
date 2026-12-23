@@ -1,3 +1,6 @@
+DROP TABLE IF EXISTS events;
+DROP TABLE IF EXISTS weekly_stats;
+DROP TABLE IF EXISTS players;
 DROP TABLE IF EXISTS tracks;
 DROP TABLE IF EXISTS votes;
 DROP TABLE IF EXISTS ip_bans;
@@ -24,6 +27,9 @@ CREATE TABLE IF NOT EXISTS tracks (
   score         INTEGER NOT NULL DEFAULT 0,
   likes         INTEGER NOT NULL DEFAULT 0,
   plays         INTEGER NOT NULL DEFAULT 0,
+  vote_banned   INTEGER NOT NULL DEFAULT 0,
+  vote_ban_until TEXT,
+  adjust_points INTEGER NOT NULL DEFAULT 0,
   period        TEXT NOT NULL,
   created_at    TEXT NOT NULL
 );

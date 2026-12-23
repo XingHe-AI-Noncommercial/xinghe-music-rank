@@ -6,10 +6,14 @@ async function _get({ env, request }) {
   const url = new URL(request.url);
   const status = (url.searchParams.get('status') || '').trim();
   let rows;
+  const base = `SELECT t.*,
+       COALESCE((SELECT SUM(points) FROM votes v WHERE v.track_id=t.id AND v.period=t.period), 0) AS vote_score,
+       (COALESCE((SELECT SUM(points) FROM votes v WHERE v.track_id=t.id AND v.period=t.period), 0) + COALESCE(t.adjust_points, 0)) AS live_score
+     FROM tracks t`;
   if (status) {
-    rows = (await env.DB.prepare('SELECT * FROM tracks WHERE status=? ORDER BY created_at DESC').bind(status).all()).results || [];
+    rows = (await env.DB.prepare(base + ' WHERE t.status=? ORDER BY t.created_at DESC').bind(status).all()).results || [];
   } else {
-    rows = (await env.DB.prepare('SELECT * FROM tracks ORDER BY created_at DESC').all()).results || [];
+    rows = (await env.DB.prepare(base + ' ORDER BY t.created_at DESC').all()).results || [];
   }
   return json({ ok: true, items: rows });
 }
@@ -56,6 +60,31 @@ async function _post({ env, request }) {
       for (const id of ids) await _rejectOne(env, id, reason);
     }
     return json({ ok: true, count: ids.length });
+  }
+  if (action === 'adjust') {
+    // 改分：管理员手动调整本周分数（叠加到互动得分之上）
+    const id = body.id;
+    if (!id) return fail('参数不正确');
+    const points = Number.isFinite(Number(body.points)) ? Math.trunc(Number(body.points)) : NaN;
+    if (!Number.isFinite(points)) return fail('分数不正确');
+    await env.DB.prepare('UPDATE tracks SET adjust_points=? WHERE id=?').bind(points, id).run();
+    return json({ ok: true, adjust_points: points });
+  }
+  if (action === 'ban') {
+    // 禁票：vote_banned=1；until 为空=永久，否则为到期时间（ISO）
+    const id = body.id;
+    if (!id) return fail('参数不正确');
+    const until = String(body.until || '').trim();
+    if (until && Number.isNaN(new Date(until).getTime())) return fail('期限不正确');
+    await env.DB.prepare('UPDATE tracks SET vote_banned=1, vote_ban_until=? WHERE id=?').bind(until || null, id).run();
+    return json({ ok: true, until: until || null });
+  }
+  if (action === 'unban') {
+    // 解禁票
+    const id = body.id;
+    if (!id) return fail('参数不正确');
+    await env.DB.prepare('UPDATE tracks SET vote_banned=0, vote_ban_until=NULL WHERE id=?').bind(id).run();
+    return json({ ok: true });
   }
   return fail('参数不正确');
 }

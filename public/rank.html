@@ -5,7 +5,7 @@
 </head><body>
 <div class="topbar">
   <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
-  <span class="badge">v1.15</span>
+  <span class="badge">v1.16</span>
   <div class="right"><button class="btn ghost" id="refresh">⟳ 刷新</button></div>
 </div>
 <div class="wrap">
@@ -15,27 +15,36 @@
     <div class="row" style="margin-bottom:6px">
       <span class="tag" id="period">周期：—</span>
       <span class="tag" id="voteState">—</span>
+      <span class="tag" id="fastTag" style="display:none">⚡ 快速×3</span>
     </div>
-    <div class="hint">每日投票限额：普通票 10 次 · 高级票 5 次（每次普通 +1 分、高级 +3 分）</div>
+    <div class="hint">每日限额：播放 10 · 点赞 5 · 收藏 3 · 投币 1（1播放=1万 · 1点赞=2万 · 1收藏=3万 · 1投币=4万；每天 12:00–12:02 得分 ×3）</div>
   </div>
   <div id="list"></div>
   <div id="empty" class="empty" style="display:none">本期还是空的。</div>
-  <div class="footer">星河音浪榜 · v1.15</div>
+  <div class="footer">星河音浪榜 · v1.16</div>
 </div>
 <script src="/assets/app.js"></script>
 <script>
 (function(){
+  var K = [
+    { k:'play', icon:'▶', name:'播放' },
+    { k:'like', icon:'👍', name:'点赞' },
+    { k:'collect', icon:'⭐', name:'收藏' },
+    { k:'coin', icon:'🪙', name:'投币' }
+  ];
   var list = XH.$('#list'), empty = XH.$('#empty');
-  function voteBtn(id, vtype, label, open){
-    return '<button class="btn" data-id="' + id + '" data-vtype="' + vtype + '"' + (open ? '' : ' disabled style="opacity:.5"') + '>' + label + '</button>';
+  function actBtn(id, x, val, open, banned){
+    var dis = (open && !banned) ? '' : ' disabled';
+    return '<button class="act" data-id="' + id + '" data-kind="' + x.k + '"' + dis + '>' +
+      x.icon + ' ' + x.name + ' <span class="n">' + XH.fmt(val || 0) + '</span></button>';
   }
-  function bindVote(){
-    Array.prototype.forEach.call(list.querySelectorAll('button[data-vtype]'), function(b){
+  function bindActs(){
+    Array.prototype.forEach.call(list.querySelectorAll('button[data-kind]'), function(b){
       b.addEventListener('click', function(){
         b.disabled = true;
-        XH.api('/api/vote', { json: { id: b.getAttribute('data-id'), vtype: b.getAttribute('data-vtype') } }).then(function(r){
+        XH.api('/api/vote', { json: { id: b.getAttribute('data-id'), kind: b.getAttribute('data-kind') } }).then(function(r){
           b.disabled = false;
-          if (r.ok && r.data && r.data.ok) { XH.toast(r.data.msg || '投票成功'); load(); }
+          if (r.ok && r.data && r.data.ok) { XH.toast(r.data.fast ? '⚡ 快速×3 已记录' : '已记录'); load(); }
           else { XH.toast((r.data && r.data.error) || '出错了', true); }
         }).catch(function(){ b.disabled = false; XH.toast('出错了', true); });
       });
@@ -44,27 +53,28 @@
   function load(){
     XH.api('/api/rank').then(function(r){
       if (!(r.ok && r.data)) { XH.toast((r.data && r.data.error) || '加载失败', true); return; }
-      var d = r.data, vs = XH.$('#voteState');
+      var d = r.data, vs = XH.$('#voteState'), ft = XH.$('#fastTag');
       XH.$('#period').textContent = '周期：' + (d.period_start || '—');
       vs.textContent = d.vote_open ? '投票开放中' : '投票已暂停';
       vs.className = 'tag ' + (d.vote_open ? 'on' : 'bad');
+      ft.style.display = d.fast ? 'inline-block' : 'none';
       var items = d.items || [];
       empty.style.display = items.length ? 'none' : 'block';
       list.innerHTML = items.map(function(it){
-        var meta = [it.author, it.bv_mask, (it.plays != null ? it.plays + ' 播放' : '')].filter(Boolean).join(' · ');
         var sub = [it.title_ja ? '日語名 ' + it.title_ja : '', it.artist ? 'P主 ' + it.artist : '', it.singer ? '歌姫 ' + it.singer : ''].filter(Boolean).join(' · ');
-        return '<div class="list-item">' +
-          '<span class="tag on">#' + (it.rank || 0) + '</span>' +
-          '<div class="n"><div class="title">' + XH.esc(it.title) + '</div>' +
-          (sub ? '<div class="meta" style="color:var(--accent)">' + XH.esc(sub) + '</div>' : '') +
-          '<div class="meta">' + XH.esc(meta) + '</div></div>' +
-          '<div style="text-align:right"><div class="score">' + XH.fmt(it.score) + '</div>' +
-          '<div class="row" style="justify-content:flex-end;margin-top:6px">' +
-          voteBtn(it.id, 'normal', '🎁 普通票(+1)', d.vote_open) +
-          voteBtn(it.id, 'high', '💎 高级票(+3)', d.vote_open) +
-          '</div></div></div>';
+        var meta = [it.author, it.bv_mask].filter(Boolean).join(' · ');
+        var banned = it.banned ? '<span class="vtag off">⛔ 已禁票</span>' : '';
+        return '<div class="item">' +
+          '<div class="rank"><b>#' + (it.rank || 0) + '</b></div>' +
+          '<div class="body">' +
+            '<div class="t">' + XH.esc(it.title) + '</div>' +
+            (sub ? '<div class="a">' + XH.esc(sub) + '</div>' : '') +
+            (meta ? '<div class="a">' + XH.esc(meta) + '</div>' : '') +
+            '<div class="pts">' + XH.fmt(it.score) + ' <small>分</small> ' + banned + '</div>' +
+            '<div class="acts">' + K.map(function(x){ return actBtn(it.id, x, it[x.k], d.vote_open, it.banned); }).join('') + '</div>' +
+          '</div></div>';
       }).join('');
-      bindVote();
+      bindActs();
     }).catch(function(){ XH.toast('加载失败', true); });
   }
   XH.$('#refresh').addEventListener('click', load);
