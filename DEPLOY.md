@@ -14,10 +14,11 @@
 - 后续版本若改结构，再新增 `0002_xxx.sql`、`0003_xxx.sql` 按序号依次执行。
 
 # 重新校准数据库（可选）
-若目标 D1 数据库来自旧版部署，表结构与本仓库不一致（`CREATE TABLE IF NOT EXISTS` 不会改动已有表），
-请在 D1 Console 先执行 `tools/reset_recalibrate.sql` 清空旧表，再重新执行 `migrations/0001_init.sql`。
-⚠️ 该脚本会删除全部业务数据（投稿、投票、封禁、公告、收件箱、生日、设置、访问日志）。
-全新数据库不需要这一步。
+若目标 D1 数据库来自旧版部署，表结构与本仓库不一致（`CREATE TABLE IF NOT EXISTS` 不会改动已有表，
+通常报 `no such column: period`），请在 D1 Console 执行 **`tools/recalibrate.sql`**（一次粘贴即可：
+先清空旧表再全量重建）。若只想清空、稍后再单独跑 `0001`，可用 `tools/reset_recalibrate.sql`。
+⚠️ 两者都会删除全部业务数据（投稿、投票、封禁、公告、收件箱、生日、设置、访问日志）。
+全新数据库不需要这一步，直接用 `0001`。
 
 # 常用运维
 - 维护模式：`/dev.html` → 站点工具 → 维护开关。开启后游客访问任意页面返回 403，
