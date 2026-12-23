@@ -52,9 +52,12 @@
       empty.style.display = items.length ? 'none' : 'block';
       list.innerHTML = items.map(function(it){
         var meta = [it.author, it.bv_mask, (it.plays != null ? it.plays + ' 播放' : '')].filter(Boolean).join(' · ');
+        var sub = [it.title_ja ? '日語名 ' + it.title_ja : '', it.artist ? 'P主 ' + it.artist : '', it.singer ? '歌姫 ' + it.singer : ''].filter(Boolean).join(' · ');
         return '<div class="list-item">' +
           '<span class="tag on">#' + (it.rank || 0) + '</span>' +
-          '<div class="n"><div class="title">' + XH.esc(it.title) + '</div><div class="meta">' + XH.esc(meta) + '</div></div>' +
+          '<div class="n"><div class="title">' + XH.esc(it.title) + '</div>' +
+          (sub ? '<div class="meta" style="color:var(--accent)">' + XH.esc(sub) + '</div>' : '') +
+          '<div class="meta">' + XH.esc(meta) + '</div></div>' +
           '<div style="text-align:right"><div class="score">' + XH.fmt(it.score) + '</div>' +
           '<div class="row" style="justify-content:flex-end;margin-top:6px">' +
           voteBtn(it.id, 'normal', '🎁 普通票(+1)', d.vote_open) +

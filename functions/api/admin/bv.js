@@ -14,8 +14,8 @@ async function _post({ env, request }) {
     const id = crypto.randomUUID();
     const period = periodStart(new Date());
     await env.DB.prepare(
-      "INSERT INTO tracks(id,bv,author,title,cover,url,owner_ip,status,reject_reason,score,likes,plays,period,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
-    ).bind(id, bv, String(body.author || '未知'), String(body.title || '未知'), '', '', null, 'approved', null, 0, 0, 0, period, new Date().toISOString()).run();
+      "INSERT INTO tracks(id,bv,author,title,title_ja,artist,singer,cover,url,owner_ip,status,reject_reason,score,likes,plays,period,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind(id, bv, String(body.author || '未知'), String(body.title || '未知'), String(body.title_ja || ''), String(body.artist || ''), String(body.singer || ''), '', '', null, 'approved', null, 0, 0, 0, period, new Date().toISOString()).run();
     return json({ ok: true, id });
   }
   return fail('参数不正确');

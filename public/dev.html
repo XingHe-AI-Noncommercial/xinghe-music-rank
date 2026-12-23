@@ -51,7 +51,7 @@
 
     <div class="card">
       <h2>📦 批量导入</h2>
-      <div class="sub">每行一个 BV 号，空行自动忽略；也可粘贴视频链接。</div>
+      <div class="sub">每行一个 BV 号（或视频链接）；也可写「中文名 | 日語名 | P主 | 歌姫 | 链接」。空行自动忽略。</div>
       <textarea class="input" id="impText" rows="6" placeholder="BV1xx1234567&#10;BV2yy7654321"></textarea>
       <div class="row" style="margin-top:10px">
         <label class="row"><input type="checkbox" id="impDirect"> 导入后直接上架（跳过审核）</label>
@@ -408,14 +408,22 @@
       var s = ln.trim();
       if (!s) { return; }
       var m = s.match(/BV[0-9A-Za-z]{8,}/);
-      var bv = m ? m[0] : s.split(/\s+/)[0];
-      if (!bv) { return; }
-      items.push({ bv: bv, author: '', title: '' });
+      if (!m) { return; }
+      var parts = s.split('|').map(function (p) { return p.trim(); });
+      if (parts.length >= 3) {
+        var link = '';
+        for (var i = 0; i < parts.length; i++) { if (/^https?:\/\//.test(parts[i])) { link = parts[i]; break; } }
+        if (!link && parts.length >= 5) { link = parts[4]; }
+        var artist = parts[2] || '';
+        items.push({ bv: m[0], title: parts[0] || '', title_ja: parts[1] || '', artist: artist, singer: parts[3] || '', author: artist, url: link });
+        return;
+      }
+      items.push({ bv: m[0], author: '', title: '' });
     });
     return items;
   }
   function refreshImpCount() {
-    SEL.impCount.textContent = '解析到 ' + parseImport().length + ' 个 BV 号';
+    SEL.impCount.textContent = '解析到 ' + parseImport().length + ' 首';
   }
 
   // ---- 事件绑定 ----
@@ -455,7 +463,7 @@
     post('/api/admin/bv', { action: 'copy' }).then(function (d) {
       b.disabled = false; b.textContent = '复制全部 BV 号';
       if (!d) { return; }
-      var bvs = d.bvs || '';
+      var bvs = d.text || '';
       if (!bvs) { XH.toast('没有可复制的 BV 号', true); return; }
       copyText(bvs).then(function (ok) {
         var n = bvs.split(',').length;

@@ -12,8 +12,8 @@ async function _post({ env, request }) {
   for (const it of items) {
     if (!it || !it.bv) continue;
     await env.DB.prepare(
-      "INSERT INTO tracks(id,bv,author,title,cover,url,owner_ip,status,reject_reason,score,likes,plays,period,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
-    ).bind(crypto.randomUUID(), String(it.bv), String(it.author || '未知'), String(it.title || '未知'), '', '', null, direct, null, 0, 0, 0, period, now).run();
+      "INSERT INTO tracks(id,bv,author,title,title_ja,artist,singer,cover,url,owner_ip,status,reject_reason,score,likes,plays,period,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind(crypto.randomUUID(), String(it.bv), String(it.author || '未知'), String(it.title || '未知'), String(it.title_ja || ''), String(it.artist || ''), String(it.singer || ''), '', '', null, direct, null, 0, 0, 0, period, now).run();
     n++;
   }
   return json({ ok: true, count: n });

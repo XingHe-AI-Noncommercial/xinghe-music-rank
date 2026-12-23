@@ -7,7 +7,7 @@ async function _get({ env, request }) {
   if (g) return g;
   const period = periodStart(new Date());
   const rows = (await env.DB.prepare(
-    `SELECT t.id, t.bv, t.author, t.title, t.likes, t.plays,
+    `SELECT t.id, t.bv, t.author, t.title, t.title_ja, t.artist, t.singer, t.likes, t.plays,
             COALESCE(v.total, 0) AS score
      FROM tracks t
      LEFT JOIN (SELECT track_id, SUM(points) AS total FROM votes WHERE period = ? GROUP BY track_id) v
@@ -20,6 +20,9 @@ async function _get({ env, request }) {
     bv_mask: maskBv(r.bv),
     author: r.author,
     title: r.title,
+    title_ja: r.title_ja || '',
+    artist: r.artist || '',
+    singer: r.singer || '',
     score: r.score,
     rank: i + 1,
     likes: r.likes,
