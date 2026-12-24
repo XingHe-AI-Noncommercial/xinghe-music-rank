@@ -3,7 +3,12 @@
 <meta name="theme-color" content="#0e0e12"><title>生日祝福 · 星河音浪榜</title>
 <link rel="stylesheet" href="/assets/style.css">
 </head><body class="th-classic">
-<div class="wrap" id="formView">
+  <div class="wrap" id="denyView" style="display:none">
+    <h2 style="margin:8px 0 4px">生日祝福</h2>
+    <div class="card"><div class="sub">仅管理员可创建生日贺页。<br>创建后会生成一个链接，可以直接发给寿星。</div></div>
+  </div>
+
+  <div class="wrap" id="formView" style="display:none">
   <h2 style="margin:8px 0 4px">生日祝福</h2>
   <div class="hint">为 TA 生成一张生日祝福页</div>
   <div class="card">
@@ -51,6 +56,9 @@
     <p id="bmsg" style="font-size:16px;white-space:pre-wrap;color:var(--muted)"></p>
     <div class="badge" id="bdate" style="margin-top:14px;display:inline-block"></div>
     <div id="bcount" style="margin-top:12px;font-size:17px;color:var(--accent2);font-weight:800"></div>
+    <div class="row" style="margin-top:18px;justify-content:center;gap:10px">
+      <button class="btn bad" id="bdel" style="display:none">删除此贺页</button>
+    </div>
   </div>
 </div>
 
@@ -61,10 +69,11 @@
   var styles = ['classic', 'redgold', 'star', 'pink', 'forest', 'neon'];
   var q = new URLSearchParams(location.search);
   var token = q.get('token');
-  var formView = XH.$('#formView'), viewView = XH.$('#viewView');
+  var formView = XH.$('#formView'), viewView = XH.$('#viewView'), denyView = XH.$('#denyView');
   var fname = XH.$('#fname'), fmsg = XH.$('#fmsg'), fdate = XH.$('#fdate'), fstyle = XH.$('#fstyle');
   var cbgs = XH.$('#cbg'), ccards = XH.$('#ccard'), cmains = XH.$('#cmain'), csubs = XH.$('#csub');
   var fsubmit = XH.$('#fsubmit'), result = XH.$('#result'), rurl = XH.$('#rurl'), rcopy = XH.$('#rcopy'), rview = XH.$('#rview');
+  var bdel = XH.$('#bdel');
 
   function parseColors(c) {
     if (!c) return null;
@@ -97,7 +106,11 @@
   function loadView() {
     XH.api('/api/birthday?token=' + encodeURIComponent(token)).then(function (r) {
       if (!r.ok) { XH.toast((r.data && r.data.error) || '出错了', true); XH.nav('/birthday.html'); return; }
-      renderView(r.data.b || {});
+      if (!r.data || !r.data.b) { XH.toast('这条祝福不存在或已被删除', true); XH.nav('/birthday.html'); return; }
+      renderView(r.data.b);
+      XH.api('/api/admin/me').then(function (m) {
+        if (m.ok && m.data && m.data.admin) bdel.style.display = 'inline-block';
+      }).catch(function () {});
     }).catch(function () { XH.toast('出错了', true); });
   }
 
@@ -150,7 +163,22 @@
   };
   rview.onclick = function () { XH.nav(rurl.value); };
 
-  if (token) { loadView(); } else { formView.style.display = 'block'; }
+  bdel.onclick = function () {
+    if (!confirm('确认删除这条生日祝福？删除后链接立即失效。')) return;
+    bdel.disabled = true;
+    XH.api('/api/admin/birthday', { json: { action: 'remove', id: token } }).then(function (r) {
+      if (r.ok) { XH.toast('已删除'); XH.nav('/birthday.html'); return; }
+      bdel.disabled = false;
+      XH.toast((r.data && r.data.error) || '删除失败', true);
+    }).catch(function () { bdel.disabled = false; XH.toast('出错了', true); });
+  };
+  if (token) { loadView(); }
+  else {
+    XH.api('/api/admin/me').then(function (r) {
+      if (r.ok && r.data && r.data.admin) formView.style.display = 'block';
+      else denyView.style.display = 'block';
+    }).catch(function () { denyView.style.display = 'block'; });
+  }
 })();
 </script>
 </body></html>
