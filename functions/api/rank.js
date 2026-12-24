@@ -29,6 +29,7 @@ async function _get({ env, request }) {
   ).bind(period, period).all()).results || [];
   const items = rows.map((r, i) => ({
     id: r.id,
+    bv: r.bv || '',
     bv_mask: maskBv(r.bv),
     author: r.author,
     title: r.title,
