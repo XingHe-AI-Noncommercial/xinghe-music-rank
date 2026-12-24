@@ -50,6 +50,7 @@ button { font:inherit; cursor:pointer; }
 .hero .star { font-size:44px; }
 .hero h1 { font-size:32px; margin:8px 0 4px; letter-spacing:.06em; font-weight:800; color:var(--ink); text-shadow:3px 3px 0 rgba(17,17,15,.09); }
 .hero p { color:var(--muted); font-size:14px; margin:4px 0; }
+.item .ja { font-size:13px; color:var(--accent2); font-weight:700; margin-top:2px; letter-spacing:.02em; }
 .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; margin:26px 0 14px; }
 .tile { background:var(--card); border:1.5px solid var(--ink); border-radius:0; padding:16px; text-align:center; color:var(--text); transition:.15s; box-shadow:var(--hard); }
 .tile:hover { border-color:var(--ink); transform:translate(-2px,-2px); box-shadow:6px 6px 0 rgba(17,17,15,.16); }
