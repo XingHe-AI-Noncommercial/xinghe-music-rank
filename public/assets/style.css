@@ -1,8 +1,8 @@
 /* 星河音浪榜 · 主题系统（14 套） */
 :root, .th-classic {
-  --bg:#0e0e12; --card:#1d1d24; --card2:#26262e; --text:#f1f1f5; --muted:#9a9aa5;
-  --line:rgba(255,255,255,.10); --accent:#8d8dff; --accent2:#c9c9ff; --accent-ink:#0a0a20; --ok:#63e6a0; --warn:#e0a13c; --bad:#e05c5c;
-  --grad:linear-gradient(135deg,#6d6dff,#a5a5ff); --glow:rgba(141,141,255,.24); --gold:#f8d995;
+  --bg:#f1e9d6; --card:#faf5e8; --card2:#eae0c8; --text:#211d15; --muted:#7d7462;
+  --line:#d6cab0; --accent:#9d4a2e; --accent2:#b97a4c; --accent-ink:#fff7ea; --ok:#4f7a45; --warn:#a9782f; --bad:#a8402f;
+  --grad:linear-gradient(135deg,#9d4a2e,#c08a4a); --glow:rgba(157,74,46,.10); --gold:#b8892f;
 }
 .th-yellow  { --bg:#12100c; --card:#1c1912; --card2:#252015; --text:#f5edda; --muted:#b3a98e; --line:#37301f; --accent:#e0b13c; --accent2:#f0d17a; --ok:#8fce6f; --warn:#e0a13c; --bad:#e06c5c; }
 .th-green   { --bg:#0c1210; --card:#14201b; --card2:#1b2a23; --text:#e8f4ec; --muted:#93ada0; --line:#24402f; --accent:#3fc98a; --accent2:#7ae0b3; --ok:#3fbf7f; --warn:#e0a13c; --bad:#e05c5c; }
@@ -46,14 +46,14 @@ button { font:inherit; cursor:pointer; }
 .card .sub { color:var(--muted); font-size:13px; margin-bottom:12px; }
 .hero { text-align:center; padding:34px 16px 18px; }
 .hero .star { font-size:44px; }
-.hero h1 { font-size:30px; margin:8px 0 4px; background:linear-gradient(135deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
+.hero h1 { font-size:30px; margin:8px 0 4px; letter-spacing:.04em; background:linear-gradient(135deg,var(--accent),var(--accent2)); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; }
 .hero p { color:var(--muted); font-size:14px; margin:4px 0; }
 .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:12px; margin:14px 0; }
 .tile { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; text-align:center; color:var(--text); transition:.15s; }
 .tile:hover { border-color:var(--accent); transform:translateY(-2px); }
 .tile .ic { font-size:30px; }
 .tile .t { font-weight:700; margin-top:6px; }
-.tile .d { font-size:12px; color:var(--muted); margin-top:4px; }
+.tile .d { font-size:11px; color:var(--muted); margin-top:5px; letter-spacing:.14em; text-transform:uppercase; }
 .btn { background:var(--card2); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:9px 16px; }
 .btn:hover { border-color:var(--accent); }
 .btn.ok { background:var(--ok); color:#fff; border-color:transparent; }
@@ -102,3 +102,7 @@ button { font:inherit; cursor:pointer; }
 .vtag.off { color:var(--bad); border-color:rgba(224,92,92,.4); background:rgba(224,92,92,.08); }
 .chg { font-size:10px; font-weight:700; }
 .chg.up { color:var(--ok); } .chg.down { color:var(--bad); } .chg.same { color:var(--muted); } .chg.new { color:var(--gold); }
+
+/* 复古质感 */
+.card, .tile, .item, .list-item { box-shadow:0 1px 2px rgba(33,29,21,.06); }
+.topbar { box-shadow:0 1px 0 rgba(33,29,21,.05); }
