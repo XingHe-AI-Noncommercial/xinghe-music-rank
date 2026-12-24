@@ -45,7 +45,12 @@
       <div class="sub">跳过审核，直接进本期榜单。</div>
       <div class="row" style="margin-bottom:8px"><input class="input grow" id="qBv" placeholder="BV 号，如 BV1xx1234567" autocomplete="off"></div>
       <div class="row" style="margin-bottom:8px"><input class="input grow" id="qAuthor" placeholder="作者名" autocomplete="off"></div>
-      <div class="row" style="margin-bottom:12px"><input class="input grow" id="qTitle" placeholder="视频名" autocomplete="off"></div>
+      <div class="row" style="margin-bottom:8px"><input class="input grow" id="qTitle" placeholder="视频名（中文名）" autocomplete="off"></div>
+      <div class="row" style="margin-bottom:8px"><input class="input grow" id="qTitleJa" placeholder="日语名（日文原曲名，可填）" autocomplete="off"></div>
+      <div class="row" style="margin-bottom:12px;flex-wrap:wrap;gap:10px">
+        <input class="input grow" id="qArtist" placeholder="P 主（可填）" autocomplete="off">
+        <input class="input grow" id="qSinger" placeholder="歌姫（可填）" autocomplete="off">
+      </div>
       <button class="btn ok block" id="quickBtn">＋ 直接上架</button>
     </div>
 
@@ -149,7 +154,7 @@
     loginCard: XH.$('#loginCard'), pw: XH.$('#pw'), loginBtn: XH.$('#loginBtn'),
     main: XH.$('#main'), grid: XH.$('#grid'),
     liveCount: XH.$('#liveCount'), copyBv: XH.$('#copyBv'),
-    qBv: XH.$('#qBv'), qAuthor: XH.$('#qAuthor'), qTitle: XH.$('#qTitle'), quickBtn: XH.$('#quickBtn'),
+    qBv: XH.$('#qBv'), qAuthor: XH.$('#qAuthor'), qTitle: XH.$('#qTitle'), qTitleJa: XH.$('#qTitleJa'), qArtist: XH.$('#qArtist'), qSinger: XH.$('#qSinger'), quickBtn: XH.$('#quickBtn'),
     impText: XH.$('#impText'), impDirect: XH.$('#impDirect'), impBtn: XH.$('#impBtn'), impCount: XH.$('#impCount'),
     bulkBar: XH.$('#bulkBar'), selAll: XH.$('#selAll'), selCount: XH.$('#selCount'),
     bulkOk: XH.$('#bulkOk'), bulkNo: XH.$('#bulkNo'),
@@ -267,9 +272,12 @@
   }
   function trackRow(t, extra) {
     var meta = [t.author, t.bv, t.created_at ? fmtDate(t.created_at) : ''].filter(Boolean).join(' · ');
+    var sub = [t.title_ja ? ('日语名 ' + t.title_ja) : '', t.artist ? ('P主 ' + t.artist) : '', t.singer ? ('歌姫 ' + t.singer) : ''].filter(Boolean).join(' · ');
     return '<div class="list-item" style="flex-wrap:wrap">' +
       extra +
-      '<div class="n"><div class="title">' + XH.esc(t.title) + '</div><div class="meta">' + XH.esc(meta) + '</div></div>' +
+      '<div class="n"><div class="title">' + XH.esc(t.title) + '</div>' +
+      (sub ? '<div class="meta">' + XH.esc(sub) + '</div>' : '') +
+      '<div class="meta">' + XH.esc(meta) + '</div></div>' +
       '<button class="btn ok p-ok" data-id="' + escAttr(t.id) + '">✓ 通过</button>' +
       '<button class="btn bad p-no" data-id="' + escAttr(t.id) + '">✕ 拒绝</button>' +
       '</div>';
@@ -295,10 +303,13 @@
       store.live = d.items || [];
       SEL.liveTotal.textContent = XH.fmt(store.live.length);
       SEL.liveEmpty.style.display = store.live.length ? 'none' : 'block';
-      SEL.liveList.innerHTML = store.live.map(function (t) {
-        var meta = [t.author, t.bv, t.vote_banned ? (t.vote_ban_until ? ('⛔ 禁票至 ' + fmtDate(t.vote_ban_until)) : '⛔ 禁票(永久)') : ''].filter(Boolean).join(' · ');
-        return '<div class="list-item" style="flex-wrap:wrap">' +
-          '<div class="n"><div class="title">' + XH.esc(t.title) + '</div><div class="meta">' + XH.esc(meta) + '</div></div>' +
+    SEL.liveList.innerHTML = store.live.map(function (t) {
+      var meta = [t.author, t.bv, t.vote_banned ? (t.vote_ban_until ? ('⛔ 禁票至 ' + fmtDate(t.vote_ban_until)) : '⛔ 禁票(永久)') : ''].filter(Boolean).join(' · ');
+      var sub = [t.title_ja ? ('日语名 ' + t.title_ja) : '', t.artist ? ('P主 ' + t.artist) : '', t.singer ? ('歌姫 ' + t.singer) : ''].filter(Boolean).join(' · ');
+      return '<div class="list-item" style="flex-wrap:wrap">' +
+        '<div class="n"><div class="title">' + XH.esc(t.title) + '</div>' +
+        (sub ? '<div class="meta">' + XH.esc(sub) + '</div>' : '') +
+        '<div class="meta">' + XH.esc(meta) + '</div></div>' +
           '<div class="score">' + XH.fmt(t.live_score != null ? t.live_score : t.score) + (t.adjust_points ? ' <small style="color:var(--muted)">(改 ' + XH.fmt(t.adjust_points) + ')</small>' : '') + '</div>' +
           '<button class="btn ghost l-adj" data-id="' + escAttr(t.id) + '">✎ 改分</button>' +
           '<button class="btn ghost l-ban" data-id="' + escAttr(t.id) + '">⛔ 禁票</button>' +
@@ -509,14 +520,15 @@
 
   SEL.quickBtn.addEventListener('click', function () {
     var bv = SEL.qBv.value.trim(), author = SEL.qAuthor.value.trim(), title = SEL.qTitle.value.trim();
+    var titleJa = SEL.qTitleJa.value.trim(), artist = SEL.qArtist.value.trim(), singer = SEL.qSinger.value.trim();
     if (!bv || !author || !title) { XH.toast('请填写 BV 号、作者名和视频名', true); return; }
     if (!/^BV[0-9A-Za-z]{8,}$/.test(bv)) { XH.toast('BV 号格式不对，示例：BV1xx1234567', true); return; }
     var b = SEL.quickBtn;
     b.disabled = true; b.textContent = '上架中…';
-    post('/api/admin/bv', { action: 'quick', bv: bv, author: author, title: title }).then(function (d) {
+    post('/api/admin/bv', { action: 'quick', bv: bv, author: author, title: title, title_ja: titleJa, artist: artist, singer: singer }).then(function (d) {
       b.disabled = false; b.textContent = '＋ 直接上架';
       if (!d) { return; }
-      SEL.qBv.value = ''; SEL.qAuthor.value = ''; SEL.qTitle.value = '';
+      SEL.qBv.value = ''; SEL.qAuthor.value = ''; SEL.qTitle.value = ''; SEL.qTitleJa.value = ''; SEL.qArtist.value = ''; SEL.qSinger.value = '';
       XH.toast('已上架'); loadAll();
     });
   });
