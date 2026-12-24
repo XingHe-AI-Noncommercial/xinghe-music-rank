@@ -16,6 +16,7 @@
     if (opts.json) { opts.method = opts.method || 'POST'; opts.headers = Object.assign({ 'content-type': 'application/json' }, opts.headers); opts.body = JSON.stringify(opts.json); }
     var r = await fetch(path, opts);
     var j = null; try { j = await r.json(); } catch (e) {}
+    if (r.status === 403 && j && j.error === '网站维护中') showMaintenance();
     return { status: r.status, ok: r.ok, data: j };
   }
   var toastEl = null, toastTimer = null;
@@ -24,6 +25,18 @@
     toastEl.textContent = msg; toastEl.style.borderColor = bad ? 'var(--bad)' : 'var(--accent)';
     toastEl.style.display = 'block'; clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { toastEl.style.display = 'none'; }, 2600);
+  }
+  var maintEl = null;
+  function showMaintenance() {
+    if (maintEl) { maintEl.style.display = 'flex'; return; }
+    maintEl = document.createElement('div');
+    maintEl.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--paper,#f4f1e8);';
+    maintEl.innerHTML = '<div style="text-align:center;padding:24px;max-width:520px">' +
+      '<div style="font-size:46px">🔧</div>' +
+      '<div style="font-size:22px;font-weight:800;margin:10px 0 8px;color:var(--ink,#11110f);letter-spacing:.04em">网站维护中</div>' +
+      '<div style="color:var(--muted,#7c776c);font-size:14px">我们正在升级，请稍后再来</div>' +
+      '</div>';
+    document.body.appendChild(maintEl);
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n) { if (n == null) n = 0; return Number(n).toLocaleString('zh-CN'); }
