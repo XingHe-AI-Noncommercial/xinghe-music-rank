@@ -61,13 +61,14 @@
       var items = d.items || [];
       empty.style.display = items.length ? 'none' : 'block';
       list.innerHTML = items.map(function(it){
-        var sub = [it.title_ja ? '日語名 ' + it.title_ja : '', it.artist ? 'P主 ' + it.artist : '', it.singer ? '歌姫 ' + it.singer : ''].filter(Boolean).join(' · ');
-        var meta = [it.author, it.bv_mask].filter(Boolean).join(' · ');
+        var sub = [it.artist ? 'P主 ' + it.artist : '', it.singer ? '歌姫 ' + it.singer : ''].filter(Boolean).join(' · ');
+        var meta = [it.author, it.bv].filter(Boolean).join(' · ');
         var banned = it.banned ? '<span class="vtag off">⛔ 已禁票</span>' : '';
         return '<div class="item">' +
           '<div class="rank"><b>#' + (it.rank || 0) + '</b></div>' +
           '<div class="body">' +
             '<div class="t">' + XH.esc(it.title) + '</div>' +
+            (it.title_ja ? '<div class="ja">' + XH.esc(it.title_ja) + '</div>' : '') +
             (sub ? '<div class="a">' + XH.esc(sub) + '</div>' : '') +
             (meta ? '<div class="a">' + XH.esc(meta) + '</div>' : '') +
             '<div class="pts">' + XH.fmt(it.score) + ' <small>分</small> ' + banned + '</div>' +
