@@ -44,7 +44,6 @@
       <h2>⚡ 快速上架</h2>
       <div class="sub">跳过审核，直接进本期榜单。</div>
       <div class="row" style="margin-bottom:8px"><input class="input grow" id="qBv" placeholder="BV 号，如 BV1xx1234567" autocomplete="off"></div>
-      <div class="row" style="margin-bottom:8px"><input class="input grow" id="qAuthor" placeholder="作者名" autocomplete="off"></div>
       <div class="row" style="margin-bottom:8px"><input class="input grow" id="qTitle" placeholder="视频名（中文名）" autocomplete="off"></div>
       <div class="row" style="margin-bottom:8px"><input class="input grow" id="qTitleJa" placeholder="日语名（日文原曲名，可填）" autocomplete="off"></div>
       <div class="row" style="margin-bottom:12px;flex-wrap:wrap;gap:10px">
@@ -154,7 +153,7 @@
     loginCard: XH.$('#loginCard'), pw: XH.$('#pw'), loginBtn: XH.$('#loginBtn'),
     main: XH.$('#main'), grid: XH.$('#grid'),
     liveCount: XH.$('#liveCount'), copyBv: XH.$('#copyBv'),
-    qBv: XH.$('#qBv'), qAuthor: XH.$('#qAuthor'), qTitle: XH.$('#qTitle'), qTitleJa: XH.$('#qTitleJa'), qArtist: XH.$('#qArtist'), qSinger: XH.$('#qSinger'), quickBtn: XH.$('#quickBtn'),
+    qBv: XH.$('#qBv'), qTitle: XH.$('#qTitle'), qTitleJa: XH.$('#qTitleJa'), qArtist: XH.$('#qArtist'), qSinger: XH.$('#qSinger'), quickBtn: XH.$('#quickBtn'),
     impText: XH.$('#impText'), impDirect: XH.$('#impDirect'), impBtn: XH.$('#impBtn'), impCount: XH.$('#impCount'),
     bulkBar: XH.$('#bulkBar'), selAll: XH.$('#selAll'), selCount: XH.$('#selCount'),
     bulkOk: XH.$('#bulkOk'), bulkNo: XH.$('#bulkNo'),
@@ -460,7 +459,7 @@
         names.push(p);
       });
       if (!m && !link) { return; }
-      items.push({ bv: m ? m[0] : '', title: names[0] || '', title_ja: names[1] || '', artist: names[2] || '', singer: names[3] || '', author: names[2] || '', url: link });
+      items.push({ bv: m ? m[0] : '', title: names[0] || '', title_ja: names[1] || '', artist: names[2] || '', singer: names[3] || '', url: link });
     });
     return items;
   }
@@ -519,16 +518,16 @@
   });
 
   SEL.quickBtn.addEventListener('click', function () {
-    var bv = SEL.qBv.value.trim(), author = SEL.qAuthor.value.trim(), title = SEL.qTitle.value.trim();
+    var bv = SEL.qBv.value.trim(), title = SEL.qTitle.value.trim();
     var titleJa = SEL.qTitleJa.value.trim(), artist = SEL.qArtist.value.trim(), singer = SEL.qSinger.value.trim();
-    if (!bv || !author || !title) { XH.toast('请填写 BV 号、作者名和视频名', true); return; }
+    if (!bv || !title) { XH.toast('请填写 BV 号和视频名', true); return; }
     if (!/^BV[0-9A-Za-z]{8,}$/.test(bv)) { XH.toast('BV 号格式不对，示例：BV1xx1234567', true); return; }
     var b = SEL.quickBtn;
     b.disabled = true; b.textContent = '上架中…';
-    post('/api/admin/bv', { action: 'quick', bv: bv, author: author, title: title, title_ja: titleJa, artist: artist, singer: singer }).then(function (d) {
+    post('/api/admin/bv', { action: 'quick', bv: bv, title: title, title_ja: titleJa, artist: artist, singer: singer }).then(function (d) {
       b.disabled = false; b.textContent = '＋ 直接上架';
       if (!d) { return; }
-      SEL.qBv.value = ''; SEL.qAuthor.value = ''; SEL.qTitle.value = ''; SEL.qTitleJa.value = ''; SEL.qArtist.value = ''; SEL.qSinger.value = '';
+      SEL.qBv.value = ''; SEL.qTitle.value = ''; SEL.qTitleJa.value = ''; SEL.qArtist.value = ''; SEL.qSinger.value = '';
       XH.toast('已上架'); loadAll();
     });
   });
