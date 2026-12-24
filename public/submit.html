@@ -17,9 +17,6 @@
       <div class="row" style="margin-bottom:10px">
         <input class="input grow" id="bv" placeholder="BV 号，如 BV1xx1234567" autocomplete="off">
       </div>
-      <div class="row" style="margin-bottom:10px">
-        <input class="input grow" id="author" placeholder="作者名" autocomplete="off">
-      </div>
       <div class="row" style="margin-bottom:14px">
         <input class="input grow" id="title" placeholder="视频名" autocomplete="off">
       </div>
@@ -42,10 +39,10 @@
 (function(){
   var btn = XH.$('#submitBtn');
   btn.addEventListener('click', function(){
-    var bv = XH.$('#bv').value.trim(), author = XH.$('#author').value.trim(), title = XH.$('#title').value.trim(), titleJa = XH.$('#title_ja').value.trim();
+    var bv = XH.$('#bv').value.trim(), title = XH.$('#title').value.trim(), titleJa = XH.$('#title_ja').value.trim();
     var artist = XH.$('#artist').value.trim(), singer = XH.$('#singer').value.trim();
     if (!/^BV[0-9A-Za-z]{8,}$/.test(bv)) { XH.toast('请填写 BV 号，示例：BV1xx1234567', true); return; }
-    var payload = { bv: bv, author: author, title: title, title_ja: titleJa, artist: artist, singer: singer };
+    var payload = { bv: bv, title: title, title_ja: titleJa, artist: artist, singer: singer };
     btn.disabled = true; btn.textContent = '提交中…';
     XH.api('/api/submit', { json: payload }).then(function(r){
       btn.disabled = false; btn.textContent = '提交审核';
