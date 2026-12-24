@@ -1,5 +1,5 @@
 // ---- 生日贺页（公开） ----
-import { json, fail, safe } from '../_lib.js';
+import { json, fail, safe, requireAdmin } from '../_lib.js';
 import { guard } from './_guard.js';
 
 // date 支持 'MM-DD' 或 'YYYY-MM-DD'
@@ -47,6 +47,7 @@ async function _get({ env, request }) {
 async function _post({ env, request }) {
   const g = await guard(env, request);
   if (g) return g;
+  if (!(await requireAdmin(env, request))) return fail('仅管理员可创建生日贺页', 403);
   let body; try { body = await request.json(); } catch { return fail('无效请求'); }
   const name = String(body.name || '').trim();
   const date = String(body.date || '').trim();
