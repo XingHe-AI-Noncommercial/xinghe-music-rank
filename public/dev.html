@@ -52,7 +52,7 @@
     <div class="card">
       <h2>📦 批量导入</h2>
       <div class="sub">每行一个 BV 号（或视频链接）；也可写「中文名 | 日語名 | P主 | 歌姫 | 链接」。空行自动忽略。</div>
-      <textarea class="input" id="impText" rows="6" placeholder="BV1xx1234567&#10;BV2yy7654321"></textarea>
+      <textarea class="input" id="impText" rows="7" placeholder="每行一首：中文名|日语名|BV号|P主|歌姫|链接&#10;例：夜に堕ちる|夜に堕ちる曲名|BV1xx1234567|夜行P|歌姫X&#10;只有 BV 号也行，会自动去 B 站取信息"></textarea>
       <div class="row" style="margin-top:10px">
         <label class="row"><input type="checkbox" id="impDirect"> 导入后直接上架（跳过审核）</label>
         <button class="btn warn grow" id="impBtn" style="text-align:center">导入</button>
@@ -92,6 +92,7 @@
       </div>
       <div class="row" style="margin-top:10px">
         <button class="btn warn" id="clearReject">清除全部已拒绝</button>
+        <button class="btn bad" id="clearBoard">🧹 清空榜单</button>
         <button class="btn ghost" id="backupBtn">导出备份 JSON</button>
       </div>
       <div class="hint" style="margin-top:6px">维护模式状态在本次会话内跟踪，刷新后重新显示。</div>
@@ -157,6 +158,7 @@
     maintTag: XH.$('#maintTag'), maintBtn: XH.$('#maintBtn'),
     voteTag: XH.$('#voteTag'), voteBtn: XH.$('#voteBtn'),
     clearReject: XH.$('#clearReject'), backupBtn: XH.$('#backupBtn'),
+    clearBoard: XH.$('#clearBoard'),
     bcText: XH.$('#bcText'), bcSend: XH.$('#bcSend'),
     annText: XH.$('#annText'), annBtn: XH.$('#annBtn'),
     banIp: XH.$('#banIp'), banTtl: XH.$('#banTtl'), banReason: XH.$('#banReason'), banBtn: XH.$('#banBtn'),
@@ -439,18 +441,15 @@
       var s = ln.trim();
       if (!s) { return; }
       var m = s.match(/BV[0-9A-Za-z]{8,}/);
-      var parts = s.split('|').map(function (p) { return p.trim(); });
-      if (parts.length >= 3) {
-        var link = '';
-        for (var i = 0; i < parts.length; i++) { if (/^https?:\/\//.test(parts[i])) { link = parts[i]; break; } }
-        if (!link && parts.length >= 5) { link = parts[4]; }
-        if (!m && !link) { return; }
-        var artist = parts[2] || '';
-        items.push({ bv: m ? m[0] : '', title: parts[0] || '', title_ja: parts[1] || '', artist: artist, singer: parts[3] || '', author: artist, url: link });
-        return;
-      }
-      if (!m) { return; }
-      items.push({ bv: m[0], author: '', title: '' });
+      var parts = s.split(/[|,]/).map(function (p) { return p.trim(); }).filter(Boolean);
+      var link = '', names = [];
+      Array.prototype.forEach.call(parts, function (p) {
+        if (/^https?:\/\//.test(p)) { if (!link) link = p; return; }
+        if (/^BV[0-9A-Za-z]{8,}$/.test(p)) { return; }
+        names.push(p);
+      });
+      if (!m && !link) { return; }
+      items.push({ bv: m ? m[0] : '', title: names[0] || '', title_ja: names[1] || '', artist: names[2] || '', singer: names[3] || '', author: names[2] || '', url: link });
     });
     return items;
   }
@@ -578,6 +577,12 @@
     if (!confirm('确认清除全部「已拒绝」记录？此操作不可恢复。')) { return; }
     post('/api/admin/clear_rejected', {}).then(function (d) {
       if (d) { XH.toast('已清除已拒绝记录'); loadAll(); }
+    });
+  });
+  SEL.clearBoard.addEventListener('click', function () {
+    if (!confirm('确认清空榜单？所有已上架曲目及其投票都会被删除，不可恢复。')) { return; }
+    post('/api/admin/tracks', { action: 'clear_approved' }).then(function (d) {
+      if (d) { XH.toast('已清空榜单'); loadAll(); }
     });
   });
   SEL.backupBtn.addEventListener('click', function () {
