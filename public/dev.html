@@ -42,7 +42,7 @@
 
     <div class="card">
       <h2>📋 一键复制前 20 名</h2>
-      <div class="sub">复制本期榜单<b>前 20 名</b>（按得分排名），格式：<b>排名 | 视频名 | 日语名 | BV号 | P主 | 歌姫 | 发布时间</b>；粘贴到表格软件（Excel、表格）每列自动对齐。</div>
+      <div class="sub">复制本期<b>前 20 名</b>（按得分排名），15 列：本周排名 / 上周排名 / 在榜周数 / 最高排名 / 周环比 / 播放 / 点赞 / 收藏 / 投币 / 视频名 / 日语名 / BV号 / P主 / 歌姫 / 发布时间。粘贴到表格软件每列对齐。</div>
       <div class="row">
         <button class="btn ok" id="copyBoard">复制前 20 名</button>
       </div>
@@ -537,15 +537,18 @@
   SEL.copyBoard.addEventListener('click', function () {
     var b = SEL.copyBoard;
     b.disabled = true; b.textContent = '复制中…';
-    XH.api('/api/rank').then(function (r) {
+    XH.api('/api/admin/copy').then(function (r) {
       b.disabled = false; b.textContent = '复制前 20 名';
       var d = r.data || {};
-      if (!(r.ok && d.ok)) { XH.toast('获取榜单失败', true); return; }
+      if (!(r.ok && d.ok)) { XH.toast(d.error || '获取榜单失败', true); return; }
       var rows = (d.items || []).slice(0, 20).map(function (it) {
-        return [it.rank, it.title, it.title_ja || '', it.bv || '', it.artist || '', it.singer || '', it.published_at || ''].join('\t');
+        return [it.rank, it.last_rank == null ? '' : it.last_rank, it.weeks, it.best_rank,
+                it.change == null ? '' : it.change, it.plays, it.likes, it.collects, it.coins,
+                it.title, it.title_ja || '', it.bv || '', it.artist || '', it.singer || '', it.published_at || ''].join('\t');
       });
       if (!rows.length) { XH.toast('榜单为空', true); return; }
-      var text = ['排名', '视频名', '日语名', 'BV号', 'P主', '歌姫', '发布时间'].join('\t') + '\n' + rows.join('\n');
+      var text = ['本周排名', '上周排名', '在榜周数', '最高排名', '周环比', '播放', '点赞', '收藏', '投币',
+                  '视频名', '日语名', 'BV号', 'P主', '歌姫', '发布时间'].join('\t') + '\n' + rows.join('\n');
       copyText(text).then(function (ok) {
         XH.toast(ok ? ('已复制前 ' + rows.length + ' 名') : ('复制失败，请手动选择'), !ok);
       });
