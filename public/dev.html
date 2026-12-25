@@ -5,7 +5,7 @@
 </head><body>
 <div class="topbar">
   <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
-  <span class="badge">v1.17</span>
+  <span class="badge">v1.18</span>
   <div class="right">
     <span class="badge" id="authState">检测中…</span>
     <select class="btn ghost" id="themeSel" style="padding:6px 8px" aria-label="页面风格"></select>
@@ -174,7 +174,7 @@
 
   </div>
 
-  <div class="footer">星河音浪榜 · 开发者控制台 · v1.17</div>
+  <div class="footer">星河音浪榜 · 开发者控制台 · v1.18</div>
 </div>
 <script src="/assets/app.js"></script>
 <script>
@@ -305,13 +305,17 @@
   function trackRow(t, extra) {
     var meta = [t.published_at ? ('发布于 ' + t.published_at) : '', t.bv, t.created_at ? fmtDate(t.created_at) : ''].filter(Boolean).join(' · ');
     var sub = [t.title_ja ? ('日语名 ' + t.title_ja) : '', t.artist ? ('P主 ' + t.artist) : '', t.singer ? ('歌姫 ' + t.singer) : ''].filter(Boolean).join(' · ');
-    return '<div class="list-item" style="flex-wrap:wrap">' +
-      extra +
-      '<div class="n"><div class="title">' + XH.esc(t.title) + '</div>' +
-      (sub ? '<div class="meta">' + XH.esc(sub) + '</div>' : '') +
-      '<div class="meta">' + XH.esc(meta) + '</div></div>' +
-      '<button class="btn ok p-ok" data-id="' + escAttr(t.id) + '">✓ 通过</button>' +
-      '<button class="btn bad p-no" data-id="' + escAttr(t.id) + '">✕ 拒绝</button>' +
+    return '<div class="list-item" style="flex-direction:column; align-items:stretch; gap:0">' +
+      '<div style="display:flex; gap:10px; align-items:flex-start">' +
+        extra +
+        '<div class="n"><div class="title">' + XH.esc(t.title) + '</div>' +
+        (sub ? '<div class="meta">' + XH.esc(sub) + '</div>' : '') +
+        '<div class="meta">' + XH.esc(meta) + '</div></div>' +
+      '</div>' +
+      '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px">' +
+        '<button class="btn ok p-ok" data-id="' + escAttr(t.id) + '">✓ 通过</button>' +
+        '<button class="btn bad p-no" data-id="' + escAttr(t.id) + '">✕ 拒绝</button>' +
+      '</div>' +
       '</div>';
   }
   function loadPending() {
@@ -338,20 +342,27 @@
     SEL.liveList.innerHTML = store.live.map(function (t) {
       var meta = [t.published_at ? ('发布于 ' + t.published_at) : '', t.bv, t.vote_banned ? (t.vote_ban_until ? ('⛔ 禁票至 ' + fmtDate(t.vote_ban_until)) : '⛔ 禁票(永久)') : ''].filter(Boolean).join(' · ');
       var sub = [t.title_ja ? ('日语名 ' + t.title_ja) : '', t.artist ? ('P主 ' + t.artist) : '', t.singer ? ('歌姫 ' + t.singer) : ''].filter(Boolean).join(' · ');
-      return '<div class="list-item" style="flex-wrap:wrap">' +
-        '<div class="n"><div class="title">' + XH.esc(t.title) + '</div>' +
-        (sub ? '<div class="meta">' + XH.esc(sub) + '</div>' : '') +
-        '<div class="meta">' + XH.esc(meta) + '</div></div>' +
+      return '<div class="list-item" style="flex-direction:column; align-items:stretch; gap:0">' +
+        '<div style="display:flex; gap:12px; align-items:flex-start">' +
+          '<div class="n"><div class="title">' + XH.esc(t.title) + '</div>' +
+          (sub ? '<div class="meta">' + XH.esc(sub) + '</div>' : '') +
+          '<div class="meta">' + XH.esc(meta) + '</div></div>' +
           '<div class="score">' + XH.fmt(t.live_score != null ? t.live_score : t.score) + (t.adjust_points ? ' <small style="color:var(--muted)">(改 ' + XH.fmt(t.adjust_points) + ')</small>' : '') + '</div>' +
+        '</div>' +
+        '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px">' +
           '<button class="btn ghost l-adj" data-id="' + escAttr(t.id) + '">✎ 改分</button>' +
           '<button class="btn ghost l-ban" data-id="' + escAttr(t.id) + '">⛔ 禁票</button>' +
           '<button class="btn ghost l-unban" data-id="' + escAttr(t.id) + '">✅ 解禁</button>' +
+          '<button class="btn ghost l-del" data-id="' + escAttr(t.id) + '">🗑 删除</button>' +
+        '</div>' +
+        '<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; align-items:center">' +
+          '<span class="tag" style="font-size:11px">测试票</span>' +
           '<button class="btn ghost tvot" data-id="' + escAttr(t.id) + '" data-kind="play">▶+播放</button>' +
           '<button class="btn ghost tvot" data-id="' + escAttr(t.id) + '" data-kind="like">👍+点赞</button>' +
           '<button class="btn ghost tvot" data-id="' + escAttr(t.id) + '" data-kind="collect">⭐+收藏</button>' +
           '<button class="btn ghost tvot" data-id="' + escAttr(t.id) + '" data-kind="coin">🪙+投币</button>' +
-          '<button class="btn ghost l-del" data-id="' + escAttr(t.id) + '">🗑 删除</button>' +
-          '</div>';
+        '</div>' +
+        '</div>';
       }).join('');
     }).catch(function () {});
   }
