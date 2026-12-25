@@ -41,14 +41,26 @@
     </div>
 
     <div class="card">
+      <h2>📋 一键复制榜单</h2>
+      <div class="sub">把已上架曲目复制为「视频名 / 日语名 / BV号 / P主 / 歌姫 / 发布时间」，粘贴到表格软件（Excel、表格）每列自动对齐。</div>
+      <div class="row">
+        <button class="btn ok" id="copyBoard">复制全部榜单</button>
+      </div>
+    </div>
+
+    <div class="card">
       <h2>⚡ 快速上架</h2>
       <div class="sub">跳过审核，直接进本期榜单。</div>
-      <div class="row" style="margin-bottom:8px"><input class="input grow" id="qBv" placeholder="BV 号，如 BV1xx1234567" autocomplete="off"></div>
-      <div class="row" style="margin-bottom:8px"><input class="input grow" id="qTitle" placeholder="视频名（中文名）" autocomplete="off"></div>
-      <div class="row" style="margin-bottom:8px"><input class="input grow" id="qTitleJa" placeholder="日语名（日文原曲名，可填）" autocomplete="off"></div>
-      <div class="row" style="margin-bottom:12px;flex-wrap:wrap;gap:10px">
-        <input class="input grow" id="qArtist" placeholder="P 主（可填）" autocomplete="off">
-        <input class="input grow" id="qSinger" placeholder="歌姫（可填）" autocomplete="off">
+      <div class="row" style="margin-bottom:8px"><input class="input grow" id="qBv" placeholder="* BV 号，如 BV1xx1234567" autocomplete="off"></div>
+      <div class="row" style="margin-bottom:8px"><input class="input grow" id="qTitle" placeholder="* 视频名（中文名）" autocomplete="off"></div>
+      <div class="row" style="margin-bottom:8px"><input class="input grow" id="qTitleJa" placeholder="* 日语名（日文原曲名）" autocomplete="off"></div>
+      <div class="row" style="margin-bottom:8px;flex-wrap:wrap;gap:10px">
+        <input class="input grow" id="qArtist" placeholder="* P 主（曲作者）" autocomplete="off">
+        <input class="input grow" id="qSinger" placeholder="* 歌姫（演唱者）" autocomplete="off">
+      </div>
+      <div class="row" style="margin-bottom:12px">
+        <span style="width:100%;font-size:13px;color:var(--muted)">* 发布时间（该曲的发布日期）</span>
+        <input class="input grow" id="qPublishedAt" type="date" autocomplete="off">
       </div>
       <button class="btn ok block" id="quickBtn">＋ 直接上架</button>
     </div>
@@ -56,7 +68,7 @@
     <div class="card">
       <h2>📦 批量导入</h2>
       <div class="sub">每行一个 BV 号（或视频链接）；也可写「中文名 | 日語名 | P主 | 歌姫 | 链接」。空行自动忽略。</div>
-      <textarea class="input" id="impText" rows="7" placeholder="每行一首：中文名|日语名|BV号|P主|歌姫|链接&#10;例：夜に堕ちる|夜に堕ちる曲名|BV1xx1234567|夜行P|歌姫X&#10;只有 BV 号也行，会自动去 B 站取信息"></textarea>
+      <textarea class="input" id="impText" rows="7" placeholder="每行一首：中文名|日语名|BV号|P主|歌姫|发布时间|链接&#10;例：夜に堕ちる|夜に堕ちる曲名|BV1xx1234567|夜行P|歌姫X|2026-01-15&#10;全部字段都必填；缺任一字段（如发布时间）的行会被跳过"></textarea>
       <div class="row" style="margin-top:10px">
         <label class="row"><input type="checkbox" id="impDirect"> 导入后直接上架（跳过审核）</label>
         <button class="btn warn grow" id="impBtn" style="text-align:center">导入</button>
@@ -152,8 +164,8 @@
     authState: XH.$('#authState'), logout: XH.$('#logout'), themeSel: XH.$('#themeSel'),
     loginCard: XH.$('#loginCard'), pw: XH.$('#pw'), loginBtn: XH.$('#loginBtn'),
     main: XH.$('#main'), grid: XH.$('#grid'),
-    liveCount: XH.$('#liveCount'), copyBv: XH.$('#copyBv'),
-    qBv: XH.$('#qBv'), qTitle: XH.$('#qTitle'), qTitleJa: XH.$('#qTitleJa'), qArtist: XH.$('#qArtist'), qSinger: XH.$('#qSinger'), quickBtn: XH.$('#quickBtn'),
+    liveCount: XH.$('#liveCount'), copyBv: XH.$('#copyBv'), copyBoard: XH.$('#copyBoard'),
+    qBv: XH.$('#qBv'), qTitle: XH.$('#qTitle'), qTitleJa: XH.$('#qTitleJa'), qArtist: XH.$('#qArtist'), qSinger: XH.$('#qSinger'), qPublishedAt: XH.$('#qPublishedAt'), quickBtn: XH.$('#quickBtn'),
     impText: XH.$('#impText'), impDirect: XH.$('#impDirect'), impBtn: XH.$('#impBtn'), impCount: XH.$('#impCount'),
     bulkBar: XH.$('#bulkBar'), selAll: XH.$('#selAll'), selCount: XH.$('#selCount'),
     bulkOk: XH.$('#bulkOk'), bulkNo: XH.$('#bulkNo'),
@@ -270,7 +282,7 @@
     }).catch(function () {});
   }
   function trackRow(t, extra) {
-    var meta = [t.bv, t.created_at ? fmtDate(t.created_at) : ''].filter(Boolean).join(' · ');
+    var meta = [t.published_at ? ('发布于 ' + t.published_at) : '', t.bv, t.created_at ? fmtDate(t.created_at) : ''].filter(Boolean).join(' · ');
     var sub = [t.title_ja ? ('日语名 ' + t.title_ja) : '', t.artist ? ('P主 ' + t.artist) : '', t.singer ? ('歌姫 ' + t.singer) : ''].filter(Boolean).join(' · ');
     return '<div class="list-item" style="flex-wrap:wrap">' +
       extra +
@@ -303,7 +315,7 @@
       SEL.liveTotal.textContent = XH.fmt(store.live.length);
       SEL.liveEmpty.style.display = store.live.length ? 'none' : 'block';
     SEL.liveList.innerHTML = store.live.map(function (t) {
-      var meta = [t.bv, t.vote_banned ? (t.vote_ban_until ? ('⛔ 禁票至 ' + fmtDate(t.vote_ban_until)) : '⛔ 禁票(永久)') : ''].filter(Boolean).join(' · ');
+      var meta = [t.published_at ? ('发布于 ' + t.published_at) : '', t.bv, t.vote_banned ? (t.vote_ban_until ? ('⛔ 禁票至 ' + fmtDate(t.vote_ban_until)) : '⛔ 禁票(永久)') : ''].filter(Boolean).join(' · ');
       var sub = [t.title_ja ? ('日语名 ' + t.title_ja) : '', t.artist ? ('P主 ' + t.artist) : '', t.singer ? ('歌姫 ' + t.singer) : ''].filter(Boolean).join(' · ');
       return '<div class="list-item" style="flex-wrap:wrap">' +
         '<div class="n"><div class="title">' + XH.esc(t.title) + '</div>' +
@@ -452,14 +464,16 @@
       if (!s) { return; }
       var m = s.match(/BV[0-9A-Za-z]{8,}/);
       var parts = s.split(/[|,]/).map(function (p) { return p.trim(); }).filter(Boolean);
-      var link = '', names = [];
+      var link = '', pub = '', names = [];
       Array.prototype.forEach.call(parts, function (p) {
         if (/^https?:\/\//.test(p)) { if (!link) link = p; return; }
         if (/^BV[0-9A-Za-z]{8,}$/.test(p)) { return; }
+        var d = p.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+        if (d) { if (!pub) { pub = d[1] + '-' + ('0' + d[2]).slice(-2) + '-' + ('0' + d[3]).slice(-2); } return; }
         names.push(p);
       });
       if (!m && !link) { return; }
-      items.push({ bv: m ? m[0] : '', title: names[0] || '', title_ja: names[1] || '', artist: names[2] || '', singer: names[3] || '', url: link });
+      items.push({ bv: m ? m[0] : '', title: names[0] || '', title_ja: names[1] || '', artist: names[2] || '', singer: names[3] || '', published_at: pub, url: link });
     });
     return items;
   }
@@ -517,17 +531,40 @@
     });
   });
 
+  SEL.copyBoard.addEventListener('click', function () {
+    var b = SEL.copyBoard;
+    b.disabled = true; b.textContent = '复制中…';
+    XH.api('/api/admin/tracks?status=approved').then(function (r) {
+      b.disabled = false; b.textContent = '复制全部榜单';
+      var d = r.data || {};
+      if (!(r.ok && d.ok)) { XH.toast('获取榜单失败', true); return; }
+      var rows = (d.items || []).map(function (t) {
+        return [t.title, t.title_ja || '', t.bv || '', t.artist || '', t.singer || '', t.published_at || ''].join('\t');
+      });
+      if (!rows.length) { XH.toast('榜单为空', true); return; }
+      var text = ['视频名', '日语名', 'BV号', 'P主', '歌姫', '发布时间'].join('\t') + '\n' + rows.join('\n');
+      copyText(text).then(function (ok) {
+        XH.toast(ok ? ('已复制 ' + rows.length + ' 首榜单') : ('复制失败，请手动选择'), !ok);
+      });
+    }).catch(function () { b.disabled = false; b.textContent = '复制全部榜单'; });
+  });
+
   SEL.quickBtn.addEventListener('click', function () {
     var bv = SEL.qBv.value.trim(), title = SEL.qTitle.value.trim();
     var titleJa = SEL.qTitleJa.value.trim(), artist = SEL.qArtist.value.trim(), singer = SEL.qSinger.value.trim();
+    var pubAt = SEL.qPublishedAt.value.trim();
     if (!bv || !title) { XH.toast('请填写 BV 号和视频名', true); return; }
     if (!/^BV[0-9A-Za-z]{8,}$/.test(bv)) { XH.toast('BV 号格式不对，示例：BV1xx1234567', true); return; }
+    if (!titleJa) { XH.toast('请填写日语名', true); return; }
+    if (!artist) { XH.toast('请填写 P 主', true); return; }
+    if (!singer) { XH.toast('请填写歌姫', true); return; }
+    if (!pubAt) { XH.toast('请选择发布时间', true); return; }
     var b = SEL.quickBtn;
     b.disabled = true; b.textContent = '上架中…';
-    post('/api/admin/bv', { action: 'quick', bv: bv, title: title, title_ja: titleJa, artist: artist, singer: singer }).then(function (d) {
+    post('/api/admin/bv', { action: 'quick', bv: bv, title: title, title_ja: titleJa, artist: artist, singer: singer, published_at: pubAt }).then(function (d) {
       b.disabled = false; b.textContent = '＋ 直接上架';
       if (!d) { return; }
-      SEL.qBv.value = ''; SEL.qTitle.value = ''; SEL.qTitleJa.value = ''; SEL.qArtist.value = ''; SEL.qSinger.value = '';
+      SEL.qBv.value = ''; SEL.qTitle.value = ''; SEL.qTitleJa.value = ''; SEL.qArtist.value = ''; SEL.qSinger.value = ''; SEL.qPublishedAt.value = '';
       XH.toast('已上架'); loadAll();
     });
   });
