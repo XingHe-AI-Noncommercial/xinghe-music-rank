@@ -77,7 +77,7 @@ async function _post({ env, request }) {
     // 清空榜单：删除所有已上架曲目及其投票
     await env.DB.prepare("DELETE FROM votes WHERE track_id IN (SELECT id FROM tracks WHERE status='approved')").run();
     const r = await env.DB.prepare("DELETE FROM tracks WHERE status='approved'").run();
-    return json({ ok: true, count: (r && r.meta && r.meta.changes) || 0 });
+    return json({ ok: true, count: (r && ((r.meta && r.meta.changes) || r.changes)) || 0 });
   }
   if (action === 'adjust') {
     // 改分：管理员手动调整本周分数（叠加到互动得分之上）
