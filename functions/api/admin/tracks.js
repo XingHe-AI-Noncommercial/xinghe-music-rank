@@ -1,5 +1,5 @@
 // ---- 管理员：投稿审核 / 删除 / 批量 ----
-import { json, fail, requireAdmin, safe } from '../../_lib.js';
+import { json, fail, requireAdmin, UNIT, biliScore, safe } from '../../_lib.js';
 
 async function _get({ env, request }) {
   if (!(await requireAdmin(env, request))) return fail('未授权', 401);
@@ -8,13 +8,25 @@ async function _get({ env, request }) {
   let rows;
   const base = `SELECT t.*,
        COALESCE((SELECT SUM(points) FROM votes v WHERE v.track_id=t.id AND v.period=t.period), 0) AS vote_score,
-       (COALESCE((SELECT SUM(points) FROM votes v WHERE v.track_id=t.id AND v.period=t.period), 0) + COALESCE(t.adjust_points, 0)) AS live_score
+       (SELECT COALESCE(SUM(CASE WHEN vtype='play'    THEN points END),0) FROM votes v WHERE v.track_id=t.id AND v.period=t.period) AS p_plays,
+       (SELECT COALESCE(SUM(CASE WHEN vtype='like'    THEN points END),0) FROM votes v WHERE v.track_id=t.id AND v.period=t.period) AS p_likes,
+       (SELECT COALESCE(SUM(CASE WHEN vtype='collect' THEN points END),0) FROM votes v WHERE v.track_id=t.id AND v.period=t.period) AS p_collects,
+       (SELECT COALESCE(SUM(CASE WHEN vtype='coin'    THEN points END),0) FROM votes v WHERE v.track_id=t.id AND v.period=t.period) AS p_coins
      FROM tracks t`;
   if (status) {
     rows = (await env.DB.prepare(base + ' WHERE t.status=? ORDER BY t.created_at DESC').bind(status).all()).results || [];
   } else {
     rows = (await env.DB.prepare(base + ' ORDER BY t.created_at DESC').all()).results || [];
   }
+  rows = rows.map(r => {
+    const plays = Math.floor((r.p_plays || 0) / UNIT.play);
+    const likes = Math.floor((r.p_likes || 0) / UNIT.like);
+    const collects = Math.floor((r.p_collects || 0) / UNIT.collect);
+    const coins = Math.floor((r.p_coins || 0) / UNIT.coin);
+    return Object.assign({}, r, {
+      live_score: biliScore(plays, likes, collects, coins, r.published_at, r.period, r.adjust_points),
+    });
+  });
   return json({ ok: true, items: rows });
 }
 
