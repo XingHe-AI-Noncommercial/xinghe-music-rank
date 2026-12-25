@@ -5,7 +5,7 @@
 </head><body>
 <div class="topbar">
   <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
-  <span class="badge">v1.19</span>
+  <span class="badge">v1.20</span>
   <div class="right">
     <span class="badge" id="authState">检测中…</span>
     <select class="btn ghost" id="themeSel" style="padding:6px 8px" aria-label="页面风格"></select>
@@ -174,7 +174,7 @@
 
   </div>
 
-  <div class="footer">星河音浪榜 · 开发者控制台 · v1.19</div>
+  <div class="footer">星河音浪榜 · 开发者控制台 · v1.20</div>
 </div>
 <script src="/assets/app.js"></script>
 <script>
@@ -370,7 +370,7 @@
     XH.api('/api/admin/ban').then(function (r) {
       var d = r.data || {};
       if (!(r.ok && d.ok)) { return; }
-      store.bans = d.bans || [];
+      store.bans = d.items || d.bans || [];
       SEL.banEmpty.style.display = store.bans.length ? 'none' : 'block';
       SEL.banList.innerHTML = store.bans.map(function (b) {
         var until = b.until ? fmtDate(b.until) : '永久';
