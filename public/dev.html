@@ -67,13 +67,16 @@
 
     <div class="card">
       <h2>📦 批量导入</h2>
-      <div class="sub">每行一个 BV 号（或视频链接）；也可写「中文名 | 日語名 | P主 | 歌姫 | 链接」。空行自动忽略。</div>
+      <div class="sub">每行一首：<b>视频名(中文名) | 日语名 | BV号 | P主 | 歌姫 | 发布时间 | 链接(可选)</b>。全部必填，空行自动忽略。</div>
       <textarea class="input" id="impText" rows="7" placeholder="每行一首：中文名|日语名|BV号|P主|歌姫|发布时间|链接&#10;例：夜に堕ちる|夜に堕ちる曲名|BV1xx1234567|夜行P|歌姫X|2026-01-15&#10;全部字段都必填；缺任一字段（如发布时间）的行会被跳过"></textarea>
       <div class="row" style="margin-top:10px">
         <label class="row"><input type="checkbox" id="impDirect"> 导入后直接上架（跳过审核）</label>
         <button class="btn warn grow" id="impBtn" style="text-align:center">导入</button>
       </div>
-      <div class="hint" id="impCount" style="margin-top:8px">解析到 0 个 BV 号</div>
+      <div class="hint" id="impCount" style="margin-top:8px">解析到 0 首</div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn ghost grow" id="copyPrompt" style="text-align:center">📄 复制格式提示词（发给其他 AI）</button>
+      </div>
     </div>
 
     <div class="card">
@@ -164,7 +167,7 @@
     authState: XH.$('#authState'), logout: XH.$('#logout'), themeSel: XH.$('#themeSel'),
     loginCard: XH.$('#loginCard'), pw: XH.$('#pw'), loginBtn: XH.$('#loginBtn'),
     main: XH.$('#main'), grid: XH.$('#grid'),
-    liveCount: XH.$('#liveCount'), copyBv: XH.$('#copyBv'), copyBoard: XH.$('#copyBoard'),
+    liveCount: XH.$('#liveCount'), copyBv: XH.$('#copyBv'), copyBoard: XH.$('#copyBoard'), copyPrompt: XH.$('#copyPrompt'),
     qBv: XH.$('#qBv'), qTitle: XH.$('#qTitle'), qTitleJa: XH.$('#qTitleJa'), qArtist: XH.$('#qArtist'), qSinger: XH.$('#qSinger'), qPublishedAt: XH.$('#qPublishedAt'), quickBtn: XH.$('#quickBtn'),
     impText: XH.$('#impText'), impDirect: XH.$('#impDirect'), impBtn: XH.$('#impBtn'), impCount: XH.$('#impCount'),
     bulkBar: XH.$('#bulkBar'), selAll: XH.$('#selAll'), selCount: XH.$('#selCount'),
@@ -549,6 +552,22 @@
     }).catch(function () { b.disabled = false; b.textContent = '复制全部榜单'; });
   });
 
+  SEL.copyPrompt.addEventListener('click', function () {
+    var prompt =
+      '请按下面格式生成《星河音浪榜》批量导入数据：每行一首，字段用 | 分隔，除标题外不要多余文字。\n\n' +
+      '视频名(中文名) | 日语名 | BV号 | P主 | 歌姫 | 发布时间 | 链接(可选)\n\n' +
+      '示例：\n' +
+      '夜に堕ちる | 夜に堕ちる曲名 | BV1xx1234567 | 夜行P | 歌姫X | 2026-01-15 | https://www.bilibili.com/video/BV1xx1234567\n\n' +
+      '规则：\n' +
+      '1. BV号形如 BV1xx1234567（BV 开头 + 8 位以上字母数字）\n' +
+      '2. 发布时间用 YYYY-MM-DD\n' +
+      '3. 链接可省略；BV号、发布时间、P主、歌姫 与两个名字都必须填\n' +
+      '4. 每行只写一首，不要合并；不要加表格、序号或说明文字';
+    copyText(prompt).then(function (ok) {
+      XH.toast(ok ? '已复制格式提示词' : '复制失败，请手动复制', !ok);
+    });
+  });
+
   SEL.quickBtn.addEventListener('click', function () {
     var bv = SEL.qBv.value.trim(), title = SEL.qTitle.value.trim();
     var titleJa = SEL.qTitleJa.value.trim(), artist = SEL.qArtist.value.trim(), singer = SEL.qSinger.value.trim();
@@ -572,7 +591,7 @@
   SEL.impText.addEventListener('input', refreshImpCount);
   SEL.impBtn.addEventListener('click', function () {
     var items = parseImport();
-    if (!items.length) { XH.toast('请先粘贴 BV 号', true); return; }
+    if (!items.length) { XH.toast('请先粘贴待导入的内容', true); return; }
     var b = SEL.impBtn;
     b.disabled = true; b.textContent = '导入中…';
     post('/api/admin/import', { items: items, direct: SEL.impDirect.checked }).then(function (d) {
