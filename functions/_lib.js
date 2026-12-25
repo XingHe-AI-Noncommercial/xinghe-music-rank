@@ -38,6 +38,35 @@ export const KINDS = ['play', 'like', 'collect', 'coin'];
 export const UNIT = { play: 10000, like: 20000, collect: 30000, coin: 40000 };
 export const DAILY = { play: 10, like: 5, collect: 3, coin: 1 };
 
+// ---- Bili-Board 计分（时间修正 t + 加权）----
+// t = lg( e^(Δ天/14) + 1 ) + 1 ；Δ天 = 投稿日期 − (周期开始前一天)
+export function biliT(publishedAt, periodStart) {
+  const pub = new Date((publishedAt || periodStart) + 'T00:00:00Z').getTime();
+  const ps = new Date(periodStart + 'T00:00:00Z').getTime();
+  const delta = (pub - (ps - 86400000)) / 86400000;
+  return Math.log10(Math.exp(delta / 14) + 1) + 1;
+}
+// 最终得分 = 播放基数(播放×t) + 点赞×3 + 硬币×30 + 收藏×15 (+管理员调分)
+export function biliScore(plays, likes, collects, coins, publishedAt, periodStart, adjust) {
+  const t = biliT(publishedAt, periodStart);
+  return Math.floor((plays || 0) * t) + (likes || 0) * 3 + (coins || 0) * 30 + (collects || 0) * 15 + (adjust || 0);
+}
+
+// 解析「北京时间」时间串（如 2026-12-25T20:00）；无时区后缀则按 +08:00
+export function parseCnTime(v) {
+  if (!v) return NaN;
+  if (/(Z|[+-]\d{2}:?\d{2})$/i.test(String(v))) return new Date(v).getTime();
+  return new Date(String(v) + '+08:00').getTime();
+}
+// 开发者无限投票窗口是否生效（now ∈ [start, end)）
+export async function isDevInfinite(env) {
+  const start = await getSetting(env, 'dev_inf_start', '');
+  const end = await getSetting(env, 'dev_inf_end', '');
+  if (!start || !end) return false;
+  const s = parseCnTime(start), e = parseCnTime(end), n = Date.now();
+  return !Number.isNaN(s) && !Number.isNaN(e) && s <= n && n < e;
+}
+
 // 单首禁票：vote_banned=1 且（永久 或 未到解封时间）
 export function isBannedNow(voteBanned, until) {
   if (!voteBanned) return false;
