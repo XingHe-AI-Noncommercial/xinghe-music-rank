@@ -15,15 +15,15 @@ export function getIP(request) {
   return (h.get && (h.get('cf-connecting-ip') || h.get('x-forwarded-for') || '').split(',')[0].trim()) || '0.0.0.0';
 }
 
-// 双周周期：以 2024-01-01（周一）为原点，每 14 天一个周期，周期标识为起始日 YYYY-MM-DD
+// 每周周期：以 2024-01-01（周一）为原点，每 7 天一个周期，周期标识为起始日 YYYY-MM-DD
 const EP = Date.UTC(2024, 0, 1);
 export function periodStart(iso) {
   const d = new Date(iso);
   const dow = (d.getUTCDay() + 6) % 7;
   const mon = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - dow));
   const days = Math.floor((mon.getTime() - EP) / 86400000);
-  const bi = Math.floor(days / 14);
-  return new Date(EP + bi * 14 * 86400000).toISOString().slice(0, 10);
+  const bi = Math.floor(days / 7);
+  return new Date(EP + bi * 7 * 86400000).toISOString().slice(0, 10);
 }
 
 // 掩码 BV：BV1xx1234567 → BV1xx***67
