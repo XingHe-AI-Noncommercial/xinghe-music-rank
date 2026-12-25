@@ -7,7 +7,7 @@ async function _get({ env, request }) {
   const N = 26; // 往前 26 个周期（约一年）
   const p0 = new Date(P0 + 'T00:00:00Z');
   const periods = [];
-  for (let i = 0; i < N; i++) periods.push(new Date(p0.getTime() - i * 14 * 86400000).toISOString().slice(0, 10));
+  for (let i = 0; i < N; i++) periods.push(new Date(p0.getTime() - i * 7 * 86400000).toISOString().slice(0, 10));
   const ph = periods.map(() => '?').join(',');
 
   const tracks = (await env.DB.prepare(
