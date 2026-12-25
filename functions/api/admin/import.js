@@ -14,12 +14,17 @@ async function _post({ env, request }) {
     const bv = String(it.bv || '').trim();
     if (!bv) { err++; continue; }
     const author = String(it.author || '').trim() || '未知';
-    const title = String(it.title || '').trim() || '未知';
+    const title = String(it.title || '').trim();
+    const titleJa = String(it.title_ja || '').trim();
+    const artist = String(it.artist || '').trim();
+    const singer = String(it.singer || '').trim();
+    const publishedAt = String(it.published_at || '').trim();
+    if (!title || !titleJa || !artist || !singer || !publishedAt) { err++; continue; }
     const cover = '';
     const url = String(it.url || '').trim();
     await env.DB.prepare(
-      "INSERT INTO tracks(id,bv,author,title,title_ja,artist,singer,cover,url,owner_ip,status,reject_reason,score,likes,plays,period,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
-    ).bind(crypto.randomUUID(), bv, author || '未知', title || '未知', String(it.title_ja || ''), String(it.artist || ''), String(it.singer || ''), cover, url, null, direct, null, 0, 0, 0, period, now).run();
+      "INSERT INTO tracks(id,bv,author,title,title_ja,artist,singer,published_at,cover,url,owner_ip,status,reject_reason,score,likes,plays,period,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+    ).bind(crypto.randomUUID(), bv, author, title, titleJa, artist, singer, publishedAt, cover, url, null, direct, null, 0, 0, 0, period, now).run();
     n++;
   }
   return json({ ok: true, count: n, skipped: err });
