@@ -1,5 +1,5 @@
 // ---- 投稿 ----
-import { json, fail, getIP, periodStart, biliMeta, resolveBv, safe } from '../_lib.js';
+import { json, fail, getIP, periodStart, safe } from '../_lib.js';
 import { guard, todayStart } from './_guard.js';
 
 async function _post({ env, request }) {
@@ -7,19 +7,16 @@ async function _post({ env, request }) {
   if (g) return g;
   let body; try { body = await request.json(); } catch { return fail('无效请求'); }
   let bv = String(body.bv || '').trim();
-  if (!bv) bv = (await resolveBv(body.url || '')) || '';
-  if (!bv) return fail('请填写BV号或视频链接');
+  if (!bv) return fail('请填写BV号');
   const ip = getIP(request);
   const day = todayStart();
   const cnt = (await env.DB.prepare('SELECT COUNT(*) AS c FROM tracks WHERE owner_ip=? AND created_at>=?').bind(ip, day).first()).c;
   if (cnt > 0) return json({ ok: false, error: '今天已经投过啦' });
 
-  let meta = null;
-  try { meta = await biliMeta(bv); } catch (e) {}
-  const author = String(body.author || '').trim() || (meta && meta.author) || '未知';
-  const title = String(body.title || '').trim() || (meta && meta.title) || '未知';
-  const cover = (meta && meta.cover) || '';
-  const url = (meta && meta.url) || '';
+  const author = String(body.author || '').trim() || '未知';
+  const title = String(body.title || '').trim() || '未知';
+  const cover = '';
+  const url = '';
   const titleJa = String(body.title_ja || '').trim();
   const artist = String(body.artist || '').trim();
   const singer = String(body.singer || '').trim();
