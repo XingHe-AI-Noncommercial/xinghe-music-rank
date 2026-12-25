@@ -41,10 +41,10 @@
     </div>
 
     <div class="card">
-      <h2>📋 一键复制榜单</h2>
-      <div class="sub">把已上架曲目复制为「视频名 / 日语名 / BV号 / P主 / 歌姫 / 发布时间」，粘贴到表格软件（Excel、表格）每列自动对齐。</div>
+      <h2>📋 一键复制前 20 名</h2>
+      <div class="sub">复制本期榜单<b>前 20 名</b>（按得分排名），格式：<b>排名 | 视频名 | 日语名 | BV号 | P主 | 歌姫 | 发布时间</b>；粘贴到表格软件（Excel、表格）每列自动对齐。</div>
       <div class="row">
-        <button class="btn ok" id="copyBoard">复制全部榜单</button>
+        <button class="btn ok" id="copyBoard">复制前 20 名</button>
       </div>
     </div>
 
@@ -67,7 +67,7 @@
 
     <div class="card">
       <h2>📦 批量导入</h2>
-      <div class="sub">每行一首：<b>视频名(中文名) | 日语名 | BV号 | P主 | 歌姫 | 发布时间 | 链接(可选)</b>。全部必填，空行自动忽略。</div>
+      <div class="sub">每行一首：<b>视频名(中文名) | 日语名 | BV号 | P主 | 歌姫 | 发布时间 | 链接</b>。全部必填，空行自动忽略。</div>
       <textarea class="input" id="impText" rows="7" placeholder="每行一首：中文名|日语名|BV号|P主|歌姫|发布时间|链接&#10;例：夜に堕ちる|夜に堕ちる曲名|BV1xx1234567|夜行P|歌姫X|2026-01-15&#10;全部字段都必填；缺任一字段（如发布时间）的行会被跳过"></textarea>
       <div class="row" style="margin-top:10px">
         <label class="row"><input type="checkbox" id="impDirect"> 导入后直接上架（跳过审核）</label>
@@ -537,31 +537,31 @@
   SEL.copyBoard.addEventListener('click', function () {
     var b = SEL.copyBoard;
     b.disabled = true; b.textContent = '复制中…';
-    XH.api('/api/admin/tracks?status=approved').then(function (r) {
-      b.disabled = false; b.textContent = '复制全部榜单';
+    XH.api('/api/rank').then(function (r) {
+      b.disabled = false; b.textContent = '复制前 20 名';
       var d = r.data || {};
       if (!(r.ok && d.ok)) { XH.toast('获取榜单失败', true); return; }
-      var rows = (d.items || []).map(function (t) {
-        return [t.title, t.title_ja || '', t.bv || '', t.artist || '', t.singer || '', t.published_at || ''].join('\t');
+      var rows = (d.items || []).slice(0, 20).map(function (it) {
+        return [it.rank, it.title, it.title_ja || '', it.bv || '', it.artist || '', it.singer || '', it.published_at || ''].join('\t');
       });
       if (!rows.length) { XH.toast('榜单为空', true); return; }
-      var text = ['视频名', '日语名', 'BV号', 'P主', '歌姫', '发布时间'].join('\t') + '\n' + rows.join('\n');
+      var text = ['排名', '视频名', '日语名', 'BV号', 'P主', '歌姫', '发布时间'].join('\t') + '\n' + rows.join('\n');
       copyText(text).then(function (ok) {
-        XH.toast(ok ? ('已复制 ' + rows.length + ' 首榜单') : ('复制失败，请手动选择'), !ok);
+        XH.toast(ok ? ('已复制前 ' + rows.length + ' 名') : ('复制失败，请手动选择'), !ok);
       });
-    }).catch(function () { b.disabled = false; b.textContent = '复制全部榜单'; });
+    }).catch(function () { b.disabled = false; b.textContent = '复制前 20 名'; });
   });
 
   SEL.copyPrompt.addEventListener('click', function () {
     var prompt =
       '请按下面格式生成《星河音浪榜》批量导入数据：每行一首，字段用 | 分隔，除标题外不要多余文字。\n\n' +
-      '视频名(中文名) | 日语名 | BV号 | P主 | 歌姫 | 发布时间 | 链接(可选)\n\n' +
+      '视频名(中文名) | 日语名 | BV号 | P主 | 歌姫 | 发布时间 | 链接\n\n' +
       '示例：\n' +
       '夜に堕ちる | 夜に堕ちる曲名 | BV1xx1234567 | 夜行P | 歌姫X | 2026-01-15 | https://www.bilibili.com/video/BV1xx1234567\n\n' +
       '规则：\n' +
       '1. BV号形如 BV1xx1234567（BV 开头 + 8 位以上字母数字）\n' +
       '2. 发布时间用 YYYY-MM-DD\n' +
-      '3. 链接可省略；BV号、发布时间、P主、歌姫 与两个名字都必须填\n' +
+      '3. BV号、发布时间、P主、歌姫、链接 与两个名字都必须填\n' +
       '4. 每行只写一首，不要合并；不要加表格、序号或说明文字';
     copyText(prompt).then(function (ok) {
       XH.toast(ok ? '已复制格式提示词' : '复制失败，请手动复制', !ok);
