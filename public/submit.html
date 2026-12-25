@@ -12,20 +12,24 @@
   <a class="back" href="/">← 返回首页</a>
   <div class="card">
     <h2>📝 投稿</h2>
-    <div class="sub">提交你的 B 站视频，审核通过后进入本期榜单。每天每 IP 限投 1 个。</div>
+    <div class="sub">提交你的 B 站视频，审核通过后进入本期榜单。每天每 IP 限投 1 个。<b>所有字段均为必填</b>。</div>
     <div id="form">
       <div class="row" style="margin-bottom:10px">
-        <input class="input grow" id="bv" placeholder="BV 号，如 BV1xx1234567" autocomplete="off">
+        <input class="input grow" id="bv" placeholder="* BV 号，如 BV1xx1234567" autocomplete="off">
       </div>
       <div class="row" style="margin-bottom:14px">
-        <input class="input grow" id="title" placeholder="视频名" autocomplete="off">
+        <input class="input grow" id="title" placeholder="* 视频名（中文名）" autocomplete="off">
       </div>
       <div class="row" style="margin-bottom:14px">
-        <input class="input grow" id="title_ja" placeholder="日语名（日文原曲名，可填）" autocomplete="off">
+        <input class="input grow" id="title_ja" placeholder="* 日语名（日文原曲名）" autocomplete="off">
       </div>
       <div class="row" style="margin-bottom:14px;flex-wrap:wrap;gap:10px">
-        <input class="input grow" id="artist" placeholder="P 主（曲作者，可填）" autocomplete="off">
-        <input class="input grow" id="singer" placeholder="歌姫（演唱者，可填）" autocomplete="off">
+        <input class="input grow" id="artist" placeholder="* P 主（曲作者）" autocomplete="off">
+        <input class="input grow" id="singer" placeholder="* 歌姫（演唱者）" autocomplete="off">
+      </div>
+      <div class="row" style="margin-bottom:14px">
+        <span style="width:100%;font-size:13px;color:var(--muted)">* 发布时间（该曲的发布日期）</span>
+        <input class="input grow" id="published_at" type="date" autocomplete="off">
       </div>
       <button class="btn ok block" id="submitBtn">提交审核</button>
     </div>
@@ -40,9 +44,14 @@
   var btn = XH.$('#submitBtn');
   btn.addEventListener('click', function(){
     var bv = XH.$('#bv').value.trim(), title = XH.$('#title').value.trim(), titleJa = XH.$('#title_ja').value.trim();
-    var artist = XH.$('#artist').value.trim(), singer = XH.$('#singer').value.trim();
+    var artist = XH.$('#artist').value.trim(), singer = XH.$('#singer').value.trim(), pubAt = XH.$('#published_at').value.trim();
     if (!/^BV[0-9A-Za-z]{8,}$/.test(bv)) { XH.toast('请填写 BV 号，示例：BV1xx1234567', true); return; }
-    var payload = { bv: bv, title: title, title_ja: titleJa, artist: artist, singer: singer };
+    if (!title) { XH.toast('请填写视频名', true); return; }
+    if (!titleJa) { XH.toast('请填写日语名', true); return; }
+    if (!artist) { XH.toast('请填写 P 主', true); return; }
+    if (!singer) { XH.toast('请填写歌姫', true); return; }
+    if (!pubAt) { XH.toast('请选择发布时间', true); return; }
+    var payload = { bv: bv, title: title, title_ja: titleJa, artist: artist, singer: singer, published_at: pubAt };
     btn.disabled = true; btn.textContent = '提交中…';
     XH.api('/api/submit', { json: payload }).then(function(r){
       btn.disabled = false; btn.textContent = '提交审核';
