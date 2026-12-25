@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS tracks (
   title_ja      TEXT,
   artist        TEXT,
   singer        TEXT,
+  published_at  TEXT,
   cover         TEXT,
   url           TEXT,
   owner_ip      TEXT,
