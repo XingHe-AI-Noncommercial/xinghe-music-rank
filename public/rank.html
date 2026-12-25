@@ -62,7 +62,7 @@
       empty.style.display = items.length ? 'none' : 'block';
       list.innerHTML = items.map(function(it){
         var sub = [it.artist ? 'P主 ' + it.artist : '', it.singer ? '歌姫 ' + it.singer : ''].filter(Boolean).join(' · ');
-        var meta = it.bv || '';
+        var meta = [(it.published_at ? ('发布于 ' + it.published_at) : ''), it.bv].filter(Boolean).join(' · ');
         var banned = it.banned ? '<span class="vtag off">⛔ 已禁票</span>' : '';
         return '<div class="item">' +
           '<div class="rank"><b>#' + (it.rank || 0) + '</b></div>' +
