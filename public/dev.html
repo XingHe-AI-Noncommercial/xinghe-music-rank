@@ -5,7 +5,7 @@
 </head><body>
 <div class="topbar">
   <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
-  <span class="badge">v1.18</span>
+  <span class="badge">v1.19</span>
   <div class="right">
     <span class="badge" id="authState">检测中…</span>
     <select class="btn ghost" id="themeSel" style="padding:6px 8px" aria-label="页面风格"></select>
@@ -115,7 +115,7 @@
         <button class="btn bad" id="clearBoard">🧹 清空榜单</button>
         <button class="btn ghost" id="backupBtn">导出备份 JSON</button>
       </div>
-      <div class="hint" style="margin-top:6px">维护模式状态在本次会话内跟踪，刷新后重新显示。</div>
+      <div class="hint" style="margin-top:6px">维护模式状态自动读取服务端真实值，刷新后仍准确显示。</div>
       <div class="row" style="margin-top:12px">
         <textarea class="input grow" id="bcText" rows="2" maxlength="140" placeholder="站内广播：一句话，会推给正在浏览的访客"></textarea>
         <button class="btn ok" id="bcSend">发送广播</button>
@@ -174,7 +174,7 @@
 
   </div>
 
-  <div class="footer">星河音浪榜 · 开发者控制台 · v1.18</div>
+  <div class="footer">星河音浪榜 · 开发者控制台 · v1.19</div>
 </div>
 <script src="/assets/app.js"></script>
 <script>
@@ -280,7 +280,7 @@
   // ---- 数据加载 ----
   function loadAll() {
     if (!admin) { return; }
-    syncVote(); loadOverview(); loadPending(); loadLive(); loadBans(); loadBdays(); loadInfinite();
+    syncVote(); syncMaint(); loadOverview(); loadPending(); loadLive(); loadBans(); loadBdays(); loadInfinite();
   }
   function loadOverview() {
     XH.api('/api/admin/overview').then(function (r) {
@@ -409,6 +409,11 @@
   function syncVote() {
     XH.api('/api/rank').then(function (r) {
       if (r.ok && r.data) { st.vote = !!r.data.vote_open; renderSwitches(); }
+    }).catch(function () {});
+  }
+  function syncMaint() {
+    XH.api('/api/admin/maintenance').then(function (r) {
+      if (r.ok && r.data) { st.maint = !!r.data.on; renderSwitches(); }
     }).catch(function () {});
   }
 
