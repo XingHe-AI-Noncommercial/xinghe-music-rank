@@ -1,5 +1,5 @@
-// ---- 开发者模式：复制前 20 名（本周/上周排名、在榜周数、最高排名、周环比、四键互动） ----
-import { json, fail, periodStart, UNIT, safe, requireAdmin } from '../../_lib.js';
+// ---- 开发者模式：复制前 20 名（本周/上周排名、在榜周数、最高排名、周环比增长率、四键互动；Bili-Board 计分） ----
+import { json, fail, periodStart, UNIT, biliScore, safe, requireAdmin } from '../../_lib.js';
 
 async function _get({ env, request }) {
   if (!(await requireAdmin(env, request))) return fail('未授权', 401);
@@ -27,25 +27,28 @@ async function _get({ env, request }) {
   const voteBy = new Map(); // `${period}|${track_id}` -> 投票合计
   for (const v of votes) voteBy.set(v.period + '|' + v.track_id, v);
 
-  const perPeriod = new Map(); // period -> [{bv, score, ...}]（已按得分排序）
+  const perPeriod = new Map(); // period -> [{bv, score, counts, ...}]（已按得分排序）
   for (const t of tracks) {
     const v = voteBy.get(t.period + '|' + t.id);
-    const score = (v ? v.total : 0) + (t.adjust_points || 0);
+    const plays = Math.floor((v ? v.p_plays : 0) / UNIT.play);
+    const likes = Math.floor((v ? v.p_likes : 0) / UNIT.like);
+    const collects = Math.floor((v ? v.p_collects : 0) / UNIT.collect);
+    const coins = Math.floor((v ? v.p_coins : 0) / UNIT.coin);
+    const score = biliScore(plays, likes, collects, coins, t.published_at, t.period, t.adjust_points);
     if (!perPeriod.has(t.period)) perPeriod.set(t.period, []);
     perPeriod.get(t.period).push({
       bv: t.bv, title: t.title, title_ja: t.title_ja || '', artist: t.artist || '',
-      singer: t.singer || '', published_at: t.published_at || '', score,
-      p_plays: v ? v.p_plays : 0, p_likes: v ? v.p_likes : 0,
-      p_collects: v ? v.p_collects : 0, p_coins: v ? v.p_coins : 0,
+      singer: t.singer || '', published_at: t.published_at || '',
+      score, plays, likes, collects, coins,
     });
   }
   for (const arr of perPeriod.values()) arr.sort((a, b) => b.score - a.score);
 
-  const histBy = new Map(); // bv -> [{period, rank}]
+  const histBy = new Map(); // bv -> [{period, rank, score}]
   for (const [period, arr] of perPeriod) {
     arr.forEach((it, idx) => {
       if (!histBy.has(it.bv)) histBy.set(it.bv, []);
-      histBy.get(it.bv).push({ period, rank: idx + 1 });
+      histBy.get(it.bv).push({ period, rank: idx + 1, score: it.score });
     });
   }
 
@@ -58,16 +61,16 @@ async function _get({ env, request }) {
     let weeks = 0;
     for (let k = 0; k < N; k++) { if (h.some(x => x.period === periods[k])) weeks++; else break; }
     const best = h.length ? Math.min(...h.map(x => x.rank)) : curRank;
+    // 周环比增长率 = (本周得分 − 上周得分) / 上周得分 × 100%
+    let growth = null;
+    if (prev && prev.score > 0) growth = Math.round((it.score - prev.score) / prev.score * 1000) / 10;
     return {
       rank: curRank,
       last_rank: prev ? prev.rank : null,
       weeks: weeks,
       best_rank: best,
-      change: prev ? curRank - prev.rank : null, // 负数 = 上升
-      plays: Math.floor(it.p_plays / UNIT.play),
-      likes: Math.floor(it.p_likes / UNIT.like),
-      collects: Math.floor(it.p_collects / UNIT.collect),
-      coins: Math.floor(it.p_coins / UNIT.coin),
+      growth: growth, // 百分比数值（+15.3 表示 +15.3%）
+      plays: it.plays, likes: it.likes, collects: it.collects, coins: it.coins,
       title: it.title, title_ja: it.title_ja, bv: it.bv,
       artist: it.artist, singer: it.singer, published_at: it.published_at,
       score: it.score,
