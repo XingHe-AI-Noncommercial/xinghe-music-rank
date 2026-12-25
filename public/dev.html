@@ -5,7 +5,7 @@
 </head><body>
 <div class="topbar">
   <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
-  <span class="badge">v1.16</span>
+  <span class="badge">v1.17</span>
   <div class="right">
     <span class="badge" id="authState">检测中…</span>
     <select class="btn ghost" id="themeSel" style="padding:6px 8px" aria-label="页面风格"></select>
@@ -42,7 +42,7 @@
 
     <div class="card">
       <h2>📋 一键复制前 20 名</h2>
-      <div class="sub">复制本期<b>前 20 名</b>（按得分排名），15 列：本周排名 / 上周排名 / 在榜周数 / 最高排名 / 周环比 / 播放 / 点赞 / 收藏 / 投币 / 视频名 / 日语名 / BV号 / P主 / 歌姫 / 发布时间。粘贴到表格软件每列对齐。</div>
+      <div class="sub">复制本期<b>前 20 名</b>（Bili-Board 计分排名），15 列：本周排名 / 上周排名 / 在榜周数 / 最高排名 / 周环比增长率 / 播放 / 点赞 / 收藏 / 投币 / 视频名 / 日语名 / BV号 / P主 / 歌姫 / 发布时间。粘贴到表格软件每列对齐。</div>
       <div class="row">
         <button class="btn ok" id="copyBoard">复制前 20 名</button>
       </div>
@@ -94,6 +94,7 @@
     <div class="card">
       <h2>🎬 本期作品</h2>
       <div class="sub">已上架作品，可删除。共 <span id="liveTotal">—</span> 首。</div>
+      <div class="row" style="margin-bottom:8px"><span class="tag">测试投票：每次投</span><input class="input" id="tvN" style="width:64px" value="1"><span class="tag">票（需无限投票窗口开启）</span></div>
       <div id="liveList"></div>
       <div id="liveEmpty" class="empty" style="display:none">本期还没有上架作品。</div>
     </div>
@@ -119,6 +120,21 @@
         <textarea class="input grow" id="bcText" rows="2" maxlength="140" placeholder="站内广播：一句话，会推给正在浏览的访客"></textarea>
         <button class="btn ok" id="bcSend">发送广播</button>
       </div>
+    </div>
+
+    <div class="card">
+      <h2>♾ 无限投票（开发测试）</h2>
+      <div class="sub">开启后，仅本控制台的「本期作品」测试投票可用无限票；访客及开发者直接访问公开站仍受每日限额。窗口结束后自动恢复每日限额。</div>
+      <div class="row">
+        <span class="tag" id="infTag">无限投票：—</span>
+        <button class="btn ghost" id="infClear">清除窗口</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <input class="input grow" id="infStart" placeholder="开始时间，如 2026-12-25T20:00" autocomplete="off">
+        <input class="input grow" id="infEnd" placeholder="结束时间，如 2026-12-25T22:00" autocomplete="off">
+        <button class="btn ok" id="infSave">保存窗口</button>
+      </div>
+      <div class="hint" style="margin-top:8px">按北京时间填写；开始、结束都留空再保存 = 关闭无限投票。</div>
     </div>
 
     <div class="card">
@@ -158,7 +174,7 @@
 
   </div>
 
-  <div class="footer">星河音浪榜 · 开发者控制台 · v1.16</div>
+  <div class="footer">星河音浪榜 · 开发者控制台 · v1.17</div>
 </div>
 <script src="/assets/app.js"></script>
 <script>
@@ -168,6 +184,7 @@
     loginCard: XH.$('#loginCard'), pw: XH.$('#pw'), loginBtn: XH.$('#loginBtn'),
     main: XH.$('#main'), grid: XH.$('#grid'),
     liveCount: XH.$('#liveCount'), copyBv: XH.$('#copyBv'), copyBoard: XH.$('#copyBoard'), copyPrompt: XH.$('#copyPrompt'),
+    tvN: XH.$('#tvN'),
     qBv: XH.$('#qBv'), qTitle: XH.$('#qTitle'), qTitleJa: XH.$('#qTitleJa'), qArtist: XH.$('#qArtist'), qSinger: XH.$('#qSinger'), qPublishedAt: XH.$('#qPublishedAt'), quickBtn: XH.$('#quickBtn'),
     impText: XH.$('#impText'), impDirect: XH.$('#impDirect'), impBtn: XH.$('#impBtn'), impCount: XH.$('#impCount'),
     bulkBar: XH.$('#bulkBar'), selAll: XH.$('#selAll'), selCount: XH.$('#selCount'),
@@ -176,6 +193,7 @@
     liveTotal: XH.$('#liveTotal'), liveList: XH.$('#liveList'), liveEmpty: XH.$('#liveEmpty'),
     maintTag: XH.$('#maintTag'), maintBtn: XH.$('#maintBtn'),
     voteTag: XH.$('#voteTag'), voteBtn: XH.$('#voteBtn'),
+    infTag: XH.$('#infTag'), infStart: XH.$('#infStart'), infEnd: XH.$('#infEnd'), infSave: XH.$('#infSave'), infClear: XH.$('#infClear'),
     clearReject: XH.$('#clearReject'), backupBtn: XH.$('#backupBtn'),
     clearBoard: XH.$('#clearBoard'),
     bcText: XH.$('#bcText'), bcSend: XH.$('#bcSend'),
@@ -262,7 +280,7 @@
   // ---- 数据加载 ----
   function loadAll() {
     if (!admin) { return; }
-    syncVote(); loadOverview(); loadPending(); loadLive(); loadBans(); loadBdays();
+    syncVote(); loadOverview(); loadPending(); loadLive(); loadBans(); loadBdays(); loadInfinite();
   }
   function loadOverview() {
     XH.api('/api/admin/overview').then(function (r) {
@@ -328,6 +346,10 @@
           '<button class="btn ghost l-adj" data-id="' + escAttr(t.id) + '">✎ 改分</button>' +
           '<button class="btn ghost l-ban" data-id="' + escAttr(t.id) + '">⛔ 禁票</button>' +
           '<button class="btn ghost l-unban" data-id="' + escAttr(t.id) + '">✅ 解禁</button>' +
+          '<button class="btn ghost tvot" data-id="' + escAttr(t.id) + '" data-kind="play">▶+播放</button>' +
+          '<button class="btn ghost tvot" data-id="' + escAttr(t.id) + '" data-kind="like">👍+点赞</button>' +
+          '<button class="btn ghost tvot" data-id="' + escAttr(t.id) + '" data-kind="collect">⭐+收藏</button>' +
+          '<button class="btn ghost tvot" data-id="' + escAttr(t.id) + '" data-kind="coin">🪙+投币</button>' +
           '<button class="btn ghost l-del" data-id="' + escAttr(t.id) + '">🗑 删除</button>' +
           '</div>';
       }).join('');
@@ -458,6 +480,41 @@
     });
   }
 
+  // ---- 无限投票 + 测试投票 ----
+  function testVote(id, kind) {
+    var n = parseInt((SEL.tvN && SEL.tvN.value) || '1', 10) || 1;
+    post('/api/admin/testvote', { id: id, kind: kind, n: n }).then(function (d) {
+      if (d && d.ok) { XH.toast('已测试投 ' + d.added + ' 票 ' + d.kind); loadAll(); }
+      else { XH.toast((d && d.error) || '测试投票失败', true); }
+    }).catch(function () { XH.toast('出错了', true); });
+  }
+  function loadInfinite() {
+    XH.api('/api/admin/infinite').then(function (r) {
+      var d = r.data || {};
+      if (!(r.ok && d.ok)) { return; }
+      SEL.infStart.value = d.start || '';
+      SEL.infEnd.value = d.end || '';
+      var on = !!d.active, set = !!(d.start || d.end);
+      SEL.infTag.textContent = '无限投票：' + (on ? '🟢 开启中' : (set ? '⚪ 窗口外' : '未设置'));
+      SEL.infTag.style.color = on ? 'var(--ok)' : 'var(--muted)';
+      SEL.infTag.style.borderColor = on ? 'var(--ok)' : 'var(--line)';
+    }).catch(function () {});
+  }
+  function saveInfinite() {
+    XH.api('/api/admin/infinite', { json: { start: SEL.infStart.value, end: SEL.infEnd.value } }).then(function (r) {
+      var d = r.data || {};
+      if (r.ok && d.ok) { XH.toast('窗口已保存'); loadInfinite(); }
+      else { XH.toast(d.error || '保存失败', true); }
+    }).catch(function () { XH.toast('出错了', true); });
+  }
+  function clearInfinite() {
+    XH.api('/api/admin/infinite', { json: { start: '', end: '' } }).then(function (r) {
+      var d = r.data || {};
+      if (r.ok && d.ok) { XH.toast('已清除无限投票窗口'); loadInfinite(); }
+      else { XH.toast(d.error || '清除失败', true); }
+    }).catch(function () { XH.toast('出错了', true); });
+  }
+
   // ---- 批量导入 ----
   function parseImport() {
     var lines = (SEL.impText.value || '').split(/\r?\n/);
@@ -495,6 +552,7 @@
     else if (cls.indexOf('l-adj') >= 0) { adjustTrack(t.getAttribute('data-id')); }
     else if (cls.indexOf('l-ban') >= 0) { banTrack(t.getAttribute('data-id')); }
     else if (cls.indexOf('l-unban') >= 0) { unbanTrack(t.getAttribute('data-id')); }
+    else if (cls.indexOf('tvot') >= 0) { testVote(t.getAttribute('data-id'), t.getAttribute('data-kind')); }
     else if (cls.indexOf('unban') >= 0) { unban(t.getAttribute('data-ip')); }
     else if (cls.indexOf('b-copy') >= 0) { copyBday(t.getAttribute('data-id')); }
     else if (cls.indexOf('b-del') >= 0) { removeBday(t.getAttribute('data-id')); }
@@ -543,11 +601,12 @@
       if (!(r.ok && d.ok)) { XH.toast(d.error || '获取榜单失败', true); return; }
       var rows = (d.items || []).slice(0, 20).map(function (it) {
         return [it.rank, it.last_rank == null ? '' : it.last_rank, it.weeks, it.best_rank,
-                it.change == null ? '' : it.change, it.plays, it.likes, it.collects, it.coins,
+                it.growth == null ? '' : ((it.growth > 0 ? '+' : '') + it.growth + '%'),
+                it.plays, it.likes, it.collects, it.coins,
                 it.title, it.title_ja || '', it.bv || '', it.artist || '', it.singer || '', it.published_at || ''].join('\t');
       });
       if (!rows.length) { XH.toast('榜单为空', true); return; }
-      var text = ['本周排名', '上周排名', '在榜周数', '最高排名', '周环比', '播放', '点赞', '收藏', '投币',
+      var text = ['本周排名', '上周排名', '在榜周数', '最高排名', '周环比增长率', '播放', '点赞', '收藏', '投币',
                   '视频名', '日语名', 'BV号', 'P主', '歌姫', '发布时间'].join('\t') + '\n' + rows.join('\n');
       copyText(text).then(function (ok) {
         XH.toast(ok ? ('已复制前 ' + rows.length + ' 名') : ('复制失败，请手动选择'), !ok);
@@ -643,6 +702,8 @@
       XH.toast('投票：' + (open ? '已开放' : '已暂停')); loadAll();
     });
   });
+  SEL.infSave.addEventListener('click', saveInfinite);
+  SEL.infClear.addEventListener('click', clearInfinite);
   SEL.clearReject.addEventListener('click', function () {
     if (!confirm('确认清除全部「已拒绝」记录？此操作不可恢复。')) { return; }
     post('/api/admin/clear_rejected', {}).then(function (d) {
