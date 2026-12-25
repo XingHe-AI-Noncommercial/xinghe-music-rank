@@ -1,7 +1,7 @@
 // 四键投票端到端验证（node:sqlite 内存库，不走网络）
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
-import { periodStart, UNIT, isFastVote } from '../functions/_lib.js';
+import { periodStart, UNIT, isFastVote, biliScore } from '../functions/_lib.js';
 import { onRequestPost as votePost } from '../functions/api/vote.js';
 import { onRequestGet as rankGet } from '../functions/api/rank.js';
 import { onRequestPost as loginPost } from '../functions/api/admin/login.js';
@@ -66,8 +66,8 @@ ok('播放计数=1', it.plays === 1);
 ok('点赞计数=1', it.likes === 1);
 ok('收藏计数=1', it.collects === 1);
 ok('投币计数=1', it.coins === 1);
-const expected = (10000 + 20000 + 30000 + 40000) * mult + 5000;
-ok('总分=互动分+改分 (' + expected + ')', it.score === expected);
+const expected = biliScore(1 * mult, 1 * mult, 1 * mult, 1 * mult, null, period, 5000);
+ok('总分=Bili计分+改分 (' + expected + ')', it.score === expected);
 ok('改分显示=5000', it.adjust_points === 5000);
 ok('未禁票', it.banned === false);
 
@@ -92,7 +92,7 @@ r = await adminTracksPost({ env, request: req('/api/admin/tracks', { method: 'PO
 ok('管理端改分成功', (await r.json()).ok === true);
 r = await rankGet({ env, request: req('/api/rank') });
 j = await r.json();
-const expected2 = (10000 + 20000 + 30000 + 40000) * mult + 10000 * mult - 10000;
+const expected2 = biliScore(2 * mult, 1 * mult, 1 * mult, 1 * mult, null, period, -10000);
 ok('改分后总分正确 (' + expected2 + ')', j.items[0].score === expected2);
 
 // 后台曲目接口：字段名 items + 实时分
