@@ -5,7 +5,7 @@
 </head><body>
 <div class="topbar">
   <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
-  <span class="badge">v1.16</span>
+  <span class="badge">v1.17</span>
   <div class="right"><button class="btn ghost" id="refresh">⟳ 刷新</button></div>
 </div>
 <div class="wrap">
@@ -17,11 +17,12 @@
       <span class="tag" id="voteState">—</span>
       <span class="tag" id="fastTag" style="display:none">⚡ 快速×3</span>
     </div>
-    <div class="hint">每日限额：播放 10 · 点赞 5 · 收藏 3 · 投币 1（1播放=1万 · 1点赞=2万 · 1收藏=3万 · 1投币=4万；每天 12:00–12:02 得分 ×3）</div>
+    <div class="hint">每日限额：播放 10 · 点赞 5 · 收藏 3 · 投币 1（计分 = 播放×t + 点赞×3 + 收藏×15 + 投币×30，t 为时间修正；每天 12:00–12:02 ×3）</div>
+    <div class="hint" id="remain"></div>
   </div>
   <div id="list"></div>
   <div id="empty" class="empty" style="display:none">本期还是空的。</div>
-  <div class="footer">星河音浪榜 · v1.16</div>
+  <div class="footer">星河音浪榜 · v1.17</div>
 </div>
 <script src="/assets/app.js"></script>
 <script>
@@ -58,6 +59,10 @@
       vs.textContent = d.vote_open ? '投票开放中' : '投票已暂停';
       vs.className = 'tag ' + (d.vote_open ? 'on' : 'bad');
       ft.style.display = d.fast ? 'inline-block' : 'none';
+      var rem = d.remaining || {};
+      XH.$('#remain').textContent = '今日剩余：' + K.map(function(x){
+        var r = rem[x.k]; return x.icon + x.name + ' ' + (r ? (r.left + '/' + r.limit) : '—');
+      }).join(' · ');
       var items = d.items || [];
       empty.style.display = items.length ? 'none' : 'block';
       list.innerHTML = items.map(function(it){
