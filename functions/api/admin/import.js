@@ -19,9 +19,9 @@ async function _post({ env, request }) {
     const artist = String(it.artist || '').trim();
     const singer = String(it.singer || '').trim();
     const publishedAt = String(it.published_at || '').trim();
-    if (!title || !titleJa || !artist || !singer || !publishedAt) { err++; continue; }
-    const cover = '';
     const url = String(it.url || '').trim();
+    if (!title || !titleJa || !artist || !singer || !publishedAt || !url) { err++; continue; }
+    const cover = '';
     await env.DB.prepare(
       "INSERT INTO tracks(id,bv,author,title,title_ja,artist,singer,published_at,cover,url,owner_ip,status,reject_reason,score,likes,plays,period,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
     ).bind(crypto.randomUUID(), bv, author, title, titleJa, artist, singer, publishedAt, cover, url, null, direct, null, 0, 0, 0, period, now).run();
