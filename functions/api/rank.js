@@ -7,7 +7,7 @@ async function _get({ env, request }) {
   if (g) return g;
   const period = periodStart(new Date());
   const rows = (await env.DB.prepare(
-    `SELECT t.id, t.bv, t.author, t.title, t.title_ja, t.artist, t.singer,
+    `SELECT t.id, t.bv, t.author, t.title, t.title_ja, t.artist, t.singer, t.published_at,
             t.vote_banned, t.vote_ban_until, t.adjust_points,
             COALESCE(v.p_plays, 0) AS p_plays,
             COALESCE(v.p_likes, 0) AS p_likes,
@@ -36,6 +36,7 @@ async function _get({ env, request }) {
     title_ja: r.title_ja || '',
     artist: r.artist || '',
     singer: r.singer || '',
+    published_at: r.published_at || '',
     plays: Math.floor((r.p_plays || 0) / UNIT.play),
     likes: Math.floor((r.p_likes || 0) / UNIT.like),
     collects: Math.floor((r.p_collects || 0) / UNIT.collect),
