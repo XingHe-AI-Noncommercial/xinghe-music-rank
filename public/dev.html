@@ -617,7 +617,7 @@
       if (!(r.ok && d.ok)) { XH.toast(d.error || '获取榜单失败', true); return; }
       var rows = (d.items || []).slice(0, 20).map(function (it) {
         return [it.rank, it.last_rank == null ? '' : it.last_rank, it.weeks, it.best_rank,
-                it.growth == null ? '' : ((it.growth > 0 ? '+' : '') + it.growth + '%'),
+                it.growth == null ? '--%' : ((it.growth > 0 ? '+' : '') + it.growth + '%'),
                 it.plays, it.likes, it.collects, it.coins,
                 it.title, it.title_ja || '', it.bv || '', it.artist || '', it.singer || '', it.published_at || ''].join('\t');
       });
