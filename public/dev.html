@@ -5,7 +5,7 @@
 </head><body>
 <div class="topbar">
   <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
-  <span class="badge">v1.20</span>
+  <span class="badge">v1.21</span>
   <div class="right">
     <span class="badge" id="authState">检测中…</span>
     <select class="btn ghost" id="themeSel" style="padding:6px 8px" aria-label="页面风格"></select>
@@ -42,7 +42,7 @@
 
     <div class="card">
       <h2>📋 一键复制前 20 名</h2>
-      <div class="sub">复制本期<b>前 20 名</b>（Bili-Board 计分排名），15 列：本周排名 / 上周排名 / 在榜周数 / 最高排名 / 周环比增长率 / 播放 / 点赞 / 收藏 / 投币 / 视频名 / 日语名 / BV号 / P主 / 歌姫 / 发布时间。粘贴到表格软件每列对齐。</div>
+      <div class="sub">复制本期<b>前 20 名</b>（Bili-Board 计分排名），每首一段、每行「标签：值」：本周排名 / 上周排名 / 在榜周数 / 最高排名 / 周环比增长率 / 播放 / 点赞 / 收藏 / 投币 / 视频名 / 日语名 / BV号 / P主 / 歌姫 / 发布时间。</div>
       <div class="row">
         <button class="btn ok" id="copyBoard">复制前 20 名</button>
       </div>
@@ -174,7 +174,7 @@
 
   </div>
 
-  <div class="footer">星河音浪榜 · 开发者控制台 · v1.20</div>
+  <div class="footer">星河音浪榜 · 开发者控制台 · v1.21</div>
 </div>
 <script src="/assets/app.js"></script>
 <script>
@@ -615,17 +615,29 @@
       b.disabled = false; b.textContent = '复制前 20 名';
       var d = r.data || {};
       if (!(r.ok && d.ok)) { XH.toast(d.error || '获取榜单失败', true); return; }
-      var rows = (d.items || []).slice(0, 20).map(function (it) {
-        return [it.rank, it.last_rank == null ? '' : it.last_rank, it.weeks, it.best_rank,
-                it.growth == null ? '--%' : ((it.growth > 0 ? '+' : '') + it.growth + '%'),
-                it.plays, it.likes, it.collects, it.coins,
-                it.title, it.title_ja || '', it.bv || '', it.artist || '', it.singer || '', it.published_at || ''].join('\t');
-      });
-      if (!rows.length) { XH.toast('榜单为空', true); return; }
-      var text = ['本周排名', '上周排名', '在榜周数', '最高排名', '周环比增长率', '播放', '点赞', '收藏', '投币',
-                  '视频名', '日语名', 'BV号', 'P主', '歌姫', '发布时间'].join('\t') + '\n' + rows.join('\n');
+      var items = (d.items || []).slice(0, 20);
+      if (!items.length) { XH.toast('榜单为空', true); return; }
+      var text = items.map(function (it) {
+        return [
+          '本周排名：' + it.rank,
+          '上周排名：' + (it.last_rank == null ? '-' : it.last_rank),
+          '在榜周数：' + it.weeks,
+          '最高排名：' + it.best_rank,
+          '周环比增长率：' + (it.growth == null ? '--%' : ((it.growth > 0 ? '+' : '') + it.growth + '%')),
+          '播放：' + it.plays,
+          '点赞：' + it.likes,
+          '收藏：' + it.collects,
+          '投币：' + it.coins,
+          '视频名：' + it.title,
+          '日语名：' + (it.title_ja || ''),
+          'BV号：' + (it.bv || ''),
+          'P主：' + (it.artist || ''),
+          '歌姫：' + (it.singer || ''),
+          '发布时间：' + (it.published_at || ''),
+        ].join('\n');
+      }).join('\n──────────────\n');
       copyText(text).then(function (ok) {
-        XH.toast(ok ? ('已复制前 ' + rows.length + ' 名') : ('复制失败，请手动选择'), !ok);
+        XH.toast(ok ? ('已复制前 ' + items.length + ' 名') : ('复制失败，请手动选择'), !ok);
       });
     }).catch(function () { b.disabled = false; b.textContent = '复制前 20 名'; });
   });
