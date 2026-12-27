@@ -3,6 +3,7 @@ import { json, fail, requireAdmin, safe } from '../../_lib.js';
 
 async function _post({ env, request }) {
   if (!(await requireAdmin(env, request))) return fail('未授权', 401);
+  // 注意：不含 access_logs（每次访问都记一条，行数极大，全量返回会拖垮响应）
   const all = async (t) => (await env.DB.prepare('SELECT * FROM ' + t).all()).results || [];
   const data = {
     tracks: await all('tracks'),
@@ -12,7 +13,6 @@ async function _post({ env, request }) {
     inbox: await all('inbox'),
     birthdays: await all('birthdays'),
     settings: await all('settings'),
-    access_logs: await all('access_logs'),
   };
   return json({ ok: true, data });
 }
