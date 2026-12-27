@@ -42,7 +42,7 @@
 
     <div class="card">
       <h2>📋 一键复制前 20 名</h2>
-      <div class="sub">复制本期<b>前 20 名</b>（Bili-Board 计分排名），每首一段、每行「标签：值」：本周排名 / 上周排名 / 在榜周数 / 最高排名 / 周环比增长率 / 播放 / 点赞 / 收藏 / 投币 / 视频名 / 日语名 / BV号 / P主 / 歌姫 / 发布时间。</div>
+      <div class="sub">复制本期<b>前 20 名</b>（Bili-Board 计分排名），每首一段、每行「标签：值」：本周排名 / 上周排名 / 在榜周数 / 最高排名 / 总得分 / 周环比增长率 / 播放 / 点赞 / 收藏 / 投币 / 视频名 / 日语名 / BV号 / P主 / 歌姫 / 发布时间。</div>
       <div class="row">
         <button class="btn ok" id="copyBoard">复制前 20 名</button>
       </div>
@@ -623,6 +623,7 @@
           '上周排名：' + (it.last_rank == null ? '-' : it.last_rank),
           '在榜周数：' + it.weeks,
           '最高排名：' + it.best_rank,
+          '总得分：' + it.score,
           '周环比增长率：' + (it.growth == null ? '--%' : ((it.growth > 0 ? '+' : '') + it.growth + '%')),
           '播放：' + it.plays,
           '点赞：' + it.likes,
