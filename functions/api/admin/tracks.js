@@ -1,5 +1,5 @@
 // ---- 管理员：投稿审核 / 删除 / 批量 ----
-import { json, fail, requireAdmin, UNIT, biliScore, safe } from '../../_lib.js';
+import { json, fail, requireAdmin, UNIT, biliScore, safe, periodStart } from '../../_lib.js';
 
 async function _get({ env, request }) {
   if (!(await requireAdmin(env, request))) return fail('未授权', 401);
@@ -47,7 +47,8 @@ async function _post({ env, request }) {
     const id = body.id;
     if (!id) return fail('参数不正确');
     if (action === 'approve') {
-      await env.DB.prepare("UPDATE tracks SET status='approved', reject_reason=NULL WHERE id=?").bind(id).run();
+      // 审核通过即归入当前周期（否则上周投稿本周审核的歌曲不会出现在本期榜单）
+      await env.DB.prepare("UPDATE tracks SET status='approved', reject_reason=NULL, period=? WHERE id=?").bind(periodStart(new Date()), id).run();
       return json({ ok: true });
     }
     if (action === 'delete') {
@@ -66,7 +67,7 @@ async function _post({ env, request }) {
     const reason = String(body.reason || '').trim() || '未填写理由';
     if (decision === 'approve') {
       for (const id of ids) {
-        await env.DB.prepare("UPDATE tracks SET status='approved', reject_reason=NULL WHERE id=?").bind(id).run();
+        await env.DB.prepare("UPDATE tracks SET status='approved', reject_reason=NULL, period=? WHERE id=?").bind(periodStart(new Date()), id).run();
       }
     } else {
       for (const id of ids) await _rejectOne(env, id, reason);
