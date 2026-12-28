@@ -1,10 +1,11 @@
 // ---- 四键互动（播放 / 点赞 / 收藏 / 投币） ----
-import { json, fail, getIP, getSetting, periodStart, KINDS, DAILY, UNIT, isBannedNow, isFastVote, safe } from '../_lib.js';
+import { json, fail, getIP, getSetting, periodStart, KINDS, DAILY, UNIT, isBannedNow, isFastVote, safe, carryPeriod } from '../_lib.js';
 import { guard, todayStart } from './_guard.js';
 
 async function _post({ env, request }) {
   const g = await guard(env, request);
   if (g) return g;
+  await carryPeriod(env);
   let body; try { body = await request.json(); } catch { return fail('无效请求'); }
   const id = body.id;
   if (!id) return fail('参数不正确');
