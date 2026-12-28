@@ -89,6 +89,16 @@ export async function getSetting(env, key, def = null) {
 export async function setSetting(env, key, value) {
   await env.DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(key, value).run();
 }
+// 每周结转：把已通过审核的歌曲周期滚动到当前周期（歌曲保留、分数清零=只统计本周期投票）
+// 幂等：每个周期只执行一次；失败不影响本次请求。
+export async function carryPeriod(env) {
+  try {
+    const cur = periodStart(new Date());
+    if ((await getSetting(env, '__carry_period', '')) === cur) return;
+    await env.DB.prepare("UPDATE tracks SET period=? WHERE status='approved' AND period<>?").bind(cur, cur).run();
+    await setSetting(env, '__carry_period', cur);
+  } catch (e) { /* 结转失败不阻塞请求 */ }
+}
 export async function isBanned(env, ip) {
   const r = await env.DB.prepare('SELECT until FROM ip_bans WHERE ip=? ORDER BY id DESC LIMIT 1').bind(ip).first();
   if (!r) return false;
