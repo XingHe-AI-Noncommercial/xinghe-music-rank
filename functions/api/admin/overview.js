@@ -13,7 +13,7 @@ async function _get({ env, request }) {
     approved: await c("SELECT COUNT(*) AS c FROM tracks WHERE status='approved'"),
     rejected: await c("SELECT COUNT(*) AS c FROM tracks WHERE status='rejected'"),
     votes_today: await c('SELECT COUNT(*) AS c FROM votes WHERE created_at>=?', day),
-    tracks_period: await c('SELECT COUNT(*) AS c FROM tracks WHERE period=?', period),
+    tracks_period: await c('SELECT COUNT(*) AS c FROM tracks WHERE created_at>=?', period),
     banned_count: await c("SELECT COUNT(*) AS c FROM ip_bans WHERE until IS NULL OR until='' OR until>?", now),
   };
   return json({ ok: true, stats });
