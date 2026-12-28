@@ -1,8 +1,9 @@
 // ---- 管理员：开发者测试投票（仅无限窗口内生效，绕过每日额度） ----
-import { json, fail, requireAdmin, periodStart, KINDS, UNIT, isDevInfinite, safe } from '../../_lib.js';
+import { json, fail, requireAdmin, periodStart, KINDS, UNIT, isDevInfinite, safe, carryPeriod } from '../../_lib.js';
 
 async function _post({ env, request }) {
   if (!(await requireAdmin(env, request))) return fail('未授权', 401);
+  await carryPeriod(env);
   let body; try { body = await request.json(); } catch { return fail('无效请求'); }
   const id = body.id;
   if (!id) return fail('参数不正确');
