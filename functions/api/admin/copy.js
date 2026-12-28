@@ -1,8 +1,9 @@
 // ---- 开发者模式：复制前 20 名（本周/上周排名、在榜周数、最高排名、周环比增长率、四键互动；Bili-Board 计分） ----
-import { json, fail, periodStart, UNIT, biliScore, safe, requireAdmin } from '../../_lib.js';
+import { json, fail, periodStart, UNIT, biliScore, safe, requireAdmin, carryPeriod } from '../../_lib.js';
 
 async function _get({ env, request }) {
   if (!(await requireAdmin(env, request))) return fail('未授权', 401);
+  await carryPeriod(env);
   const P0 = periodStart(new Date());
   const N = 26; // 往前 26 个周期（约一年）
   const p0 = new Date(P0 + 'T00:00:00Z');
@@ -27,22 +28,37 @@ async function _get({ env, request }) {
   const voteBy = new Map(); // `${period}|${track_id}` -> 投票合计
   for (const v of votes) voteBy.set(v.period + '|' + v.track_id, v);
 
-  const perPeriod = new Map(); // period -> [{bv, score, counts, ...}]（已按得分排序）
-  for (const t of tracks) {
-    const v = voteBy.get(t.period + '|' + t.id);
+  const tracksById = new Map();
+  for (const t of tracks) tracksById.set(t.id, t);
+  const makeItem = (t, v, p) => {
     const plays = Math.floor((v ? v.p_plays : 0) / UNIT.play);
     const likes = Math.floor((v ? v.p_likes : 0) / UNIT.like);
     const collects = Math.floor((v ? v.p_collects : 0) / UNIT.collect);
     const coins = Math.floor((v ? v.p_coins : 0) / UNIT.coin);
-    const score = biliScore(plays, likes, collects, coins, t.published_at, t.period, t.adjust_points);
-    if (!perPeriod.has(t.period)) perPeriod.set(t.period, []);
-    perPeriod.get(t.period).push({
+    return {
       bv: t.bv, title: t.title, title_ja: t.title_ja || '', artist: t.artist || '',
       singer: t.singer || '', published_at: t.published_at || '',
-      score, plays, likes, collects, coins,
-    });
+      score: biliScore(plays, likes, collects, coins, t.published_at, p, t.adjust_points),
+      plays, likes, collects, coins,
+    };
+  };
+  const perPeriod = new Map(); // period -> [{...}]（已按得分排序）
+  // 当前周期：全部在榜歌曲（含本周 0 票的，分数按本周投票）
+  const curArr = tracks.map(t => makeItem(t, voteBy.get(P0 + '|' + t.id), P0));
+  curArr.sort((a, b) => b.score - a.score);
+  perPeriod.set(P0, curArr);
+  // 历史周期：以投票记录为准（tracks.period 已滚动，历史归属改用 votes.period）
+  for (let i = 1; i < N; i++) {
+    const p = periods[i];
+    const arr = [];
+    for (const [key, v] of voteBy) {
+      if (key.slice(0, p.length + 1) !== p + '|') continue;
+      const t = tracksById.get(key.slice(p.length + 1));
+      if (t) arr.push(makeItem(t, v, p));
+    }
+    arr.sort((a, b) => b.score - a.score);
+    perPeriod.set(p, arr);
   }
-  for (const arr of perPeriod.values()) arr.sort((a, b) => b.score - a.score);
 
   const histBy = new Map(); // bv -> [{period, rank, score}]
   for (const [period, arr] of perPeriod) {
