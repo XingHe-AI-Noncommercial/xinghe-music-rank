@@ -1,10 +1,11 @@
 // ---- 当前周期榜单（四键互动：播放/点赞/收藏/投币；Bili-Board 计分） ----
-import { json, fail, getSetting, periodStart, maskBv, isBannedNow, isFastVote, UNIT, KINDS, DAILY, biliT, biliScore, getIP, safe } from '../_lib.js';
+import { json, fail, getSetting, periodStart, maskBv, isBannedNow, isFastVote, UNIT, KINDS, DAILY, biliT, biliScore, getIP, safe, carryPeriod } from '../_lib.js';
 import { guard, todayStart } from './_guard.js';
 
 async function _get({ env, request }) {
   const g = await guard(env, request);
   if (g) return g;
+  await carryPeriod(env);
   const period = periodStart(new Date());
   const rows = (await env.DB.prepare(
     `SELECT t.id, t.bv, t.author, t.title, t.title_ja, t.artist, t.singer, t.published_at,
