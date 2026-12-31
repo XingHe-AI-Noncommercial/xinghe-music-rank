@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>国家外部模拟器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --bg:#0d1117; --panel:#161b22; --line:#2a3340; --fg:#d8dee9; --dim:#8b96a5; --accent:#4f8cff; --good:#3fb950; --bad:#f85149; --warn:#e3b341; }
+  body { background:var(--bg); color:var(--fg); font-family:'Courier New',monospace; font-size:13px; line-height:1.5; padding:10px; max-width:520px; margin:0 auto; }
+  h1 { font-size:15px; margin-bottom:6px; }
+  .dim { color:var(--dim); }
+  .panel { background:var(--panel); border:1px solid var(--line); padding:10px; margin-bottom:10px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  input,button { background:#0b0f14; color:var(--fg); border:1px solid var(--line); padding:8px; font-family:inherit; font-size:13px; border-radius:0; width:100%; }
+  button { cursor:pointer; text-align:center; }
+  button:active { transform:translateY(1px); }
+  button.good { background:var(--good); color:#000; border-color:var(--good); }
+  button.bad { background:var(--bad); color:#000; border-color:var(--bad); }
+  button.accent { background:var(--accent); color:#000; border-color:var(--accent); }
+  button.small { padding:4px 8px; width:auto; font-size:12px; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; }
+  .country { background:var(--panel); border:1px solid var(--line); padding:8px; cursor:pointer; }
+  .country.sel { border-color:var(--accent); background:#18243a; }
+  .country.mine { border-color:var(--good); }
+  .country.ended { border-color:var(--bad); opacity:.6; }
+  .cname { font-weight:bold; }
+  .bar { height:5px; background:#0b0f14; border:1px solid var(--line); margin-top:4px; }
+  .bar > div { height:100%; background:var(--accent); }
+  .stats { display:flex; gap:10px; flex-wrap:wrap; font-size:12px; }
+  .stats b { color:var(--warn); }
+  .log { font-size:11px; color:var(--dim); max-height:70px; overflow:auto; }
+  .msg { border-top:1px solid var(--line); padding:4px 0; font-size:12px; }
+  .hidden { display:none; }
+  .tag { display:inline-block; padding:1px 5px; font-size:10px; border:1px solid var(--line); }
+  .tag.g { color:var(--good); } .tag.b { color:var(--bad); }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const V = 'v0.1';
+const $ = (s, el) => (el||document).querySelector(s);
+const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = {
+  get(k){ try{return localStorage.getItem('xcs_'+k);}catch(e){return null;} },
+  set(k,v){ try{localStorage.setItem('xcs_'+k,v);}catch(e){} },
+};
+let GAME = { playerId: ls.get('pid'), gameId: ls.get('gid'), poll: null, sel: null, snap: null };
+
+async function api(path, body) {
+  const opt = body ? { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(body) } : {};
+  const r = await fetch(path, opt);
+  return r.json().catch(()=>({ok:false,error:'网络错误'}));
+}
+
+function saveSession(gameId, playerId) { GAME.gameId=gameId; GAME.playerId=playerId; ls.set('gid',gameId); ls.set('pid',playerId); }
+
+// ---------- 房间 ----------
+async function roomScreen() {
+  clearInterval(GAME.poll); GAME.poll=null;
+  const list = await api('/api/rooms');
+  const rooms = (list.rooms||[]).filter(r=>r.status==='lobby');
+  $('#app').innerHTML = `
+    <h1>国家外部模拟器 <span class="tag">${V}</span></h1>
+    <div class="dim">选国 · 攻打 · 结盟 · 赚钱 · 20分钟一局</div>
+    <div class="panel" style="margin-top:8px">
+      <input id="pname" placeholder="你的昵称" value="${esc(ls.get('name')||'')}" maxlength="12">
+      <div style="height:6px"></div>
+      <input id="rname" placeholder="房间名" value="${esc(ls.get('rname')||'')}" maxlength="20">
+      <div style="height:6px"></div>
+      <input id="devkey" placeholder="开发者密钥(选填)" type="password">
+      <div style="height:6px"></div>
+      <button id="create" class="good">创建房间（每日全服最多2个）</button>
+      <div class="dim" style="margin-top:4px;font-size:11px">开发者填密钥可不限；激活码/API 单机模式后续接入</div>
+    </div>
+    <div class="panel">
+      <b>开放房间</b>
+      <div id="roomlist">${rooms.length?rooms.map(r=>`<div class="row" style="justify-content:space-between;padding:4px 0;border-top:1px solid var(--line)">
+        <span>${esc(r.name)} <span class="dim">${r.players}/20</span>${r.is_dev?' <span class="tag g">开发</span>':''}</span>
+        <button class="small accent" data-join="${r.id}">加入</button></div>`).join(''):'<div class="dim">暂无开放房间</div>'}</div>
+    </div>`;
+  $('#create').onclick = async () => {
+    const name = $('#pname').value.trim()||'玩家';
+    ls.set('name',name); ls.set('rname',$('#rname').value.trim());
+    const r = await api('/api/rooms', { action:'create', name:$('#rname').value.trim()||'未命名房间', playerName:name, playerId:GAME.playerId||undefined, devKey:$('#devkey').value.trim() });
+    if (!r.ok) return alert(r.error);
+    saveSession(r.gameId, r.playerId); lobbyScreen();
+  };
+  document.querySelectorAll('[data-join]').forEach(b=>b.onclick=async()=>{
+    const name = $('#pname').value.trim()||'玩家'; ls.set('name',name);
+    const r = await api('/api/rooms', { action:'join', roomId:b.dataset.join, playerName:name, playerId:GAME.playerId||undefined });
+    if (!r.ok) return alert(r.error);
+    saveSession(r.gameId, r.playerId); lobbyScreen();
+  });
+}
+
+// ---------- 大厅(选国) ----------
+async function lobbyScreen() {
+  clearInterval(GAME.poll); GAME.poll=null;
+  const r = await api('/api/rooms?room='+GAME.gameId);
+  if (!r.ok) { GAME.gameId=null; return roomScreen(); }
+  const game = r;
+  const me = game.players.find(p=>p.id===GAME.playerId);
+  if (!me) { GAME.gameId=null; ls.set('gid',''); return roomScreen(); }
+  const data = await api('/api/game?game='+GAME.gameId+'&player='+GAME.playerId);
+  const countries = data.countries||[];
+  const myCountry = me && me.countryId;
+  const picked = new Set(game.players.map(p=>p.countryId).filter(Boolean));
+  const ready = game.players.filter(p=>p.countryId).length;
+  $('#app').innerHTML = `
+    <h1>${esc(game.roomId?'房间':'大厅')} <span class="tag">选国</span></h1>
+    <div class="dim">${esc($('#pname')? $('#pname').value : (ls.get('name')||'玩家'))} · 你${myCountry?'选了 '+myCountry:'还没选国'} · ${ready} 人已选</div>
+    <div class="panel" style="margin-top:8px">
+      <div class="row" style="justify-content:space-between"><b>玩家(${game.players.length}/20)</b>
+      ${me&&me.isHost?`<button id="start" class="good small" ${ready<2?'disabled':''}>开始对局</button>`:''}</div>
+      ${game.players.map(p=>`<div class="row" style="justify-content:space-between;padding:3px 0;border-top:1px solid var(--line)"><span>${esc(p.name)}${p.isHost?' <span class="tag g">房主</span>':''}</span><span class="dim">${p.countryId||'未选'}</span></div>`).join('')}
+    </div>
+    <div class="panel">
+      <b>选择你的国家</b>
+      <div class="grid" style="margin-top:6px">
+      ${countries.map(c=>`<div class="country ${myCountry===c.id?'sel':''} ${picked.has(c.id)&&myCountry!==c.id?'ended':''}" data-pick="${c.id}">
+        <div class="cname">${c.flag} ${esc(c.name)}</div>
+        <div class="dim" style="font-size:11px">领土 ${c.territory}km² · 人口 ${c.population}万</div>
+        ${picked.has(c.id)&&myCountry!==c.id?'<div class="dim" style="font-size:11px">已被选</div>':''}
+      </div>`).join('')}
+      </div>
+    </div>`;
+  document.querySelectorAll('[data-pick]').forEach(el=>el.onclick=async()=>{
+    const id = el.dataset.pick;
+    if (picked.has(id) && myCountry!==id) return;
+    const r = await api('/api/game', { action:'assign', game:GAME.gameId, player:GAME.playerId, country:id });
+    if (!r.ok) return alert(r.error);
+    lobbyScreen();
+  });
+  const sb = $('#start'); if (sb) sb.onclick = async () => {
+    const r = await api('/api/game', { action:'start', game:GAME.gameId, player:GAME.playerId });
+    if (!r.ok) return alert(r.error);
+    gameScreen();
+  };
+  GAME.poll = setInterval(lobbyScreen, 2000);
+}
+
+// ---------- 对局 ----------
+async function gameScreen() {
+  const d = await api('/api/game?game='+GAME.gameId+'&player='+GAME.playerId);
+  if (!d.ok) { GAME.gameId=null; return roomScreen(); }
+  GAME.snap = d;
+  const c = d.countries.find(x=>x.id===d.myCountryId);
+  const myName = c?c.name:'?';
+  const sel = d.countries.find(x=>x.id===GAME.sel);
+  const mine = d.countries.filter(x=>x.owner===d.myCountryId);
+  $('#app').innerHTML = `
+    <h1>${esc(myName)} <span class="tag">${esc(d.status==='playing'?'对局中':(d.status==='ended'?'已结束':'大厅'))}</span> <span class="dim">${d.status==='playing'?Math.floor(d.secondsLeft/60)+':'+String(d.secondsLeft%60).padStart(2,'0'):''}</span></h1>
+    ${d.status==='ended'?`<div class="panel" style="border-color:var(--warn)">
+      <b>${d.winner?('🏆 '+esc((d.countries.find(x=>x.owner===d.winner)?.name)||'')+' 获胜'):'平局'}</b>
+      <div class="dim">${d.winnerBy==='conquest'?'占领世界':'时间到，领土最多者胜'}</div>
+      <div class="row" style="margin-top:6px"><button class="small" id="back">返回大厅</button></div>
+    </div>`:''}
+    <div class="panel">
+      <div class="stats">
+        <span>领土 <b>${d.myTerritory}</b>km²</span><span>钱 <b>${d.myMoney}</b></span>
+        <span>战力 <b>${d.myCombatPower}</b></span><span>人口 <b>${d.myPopulation}</b>万</span>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <button class="small" data-item="military">军备+5 ($1000)</button>
+        <button class="small" data-item="reinforce">增员+30% ($500)</button>
+        <button class="small" data-item="defense">防御工事 ($700)</button>
+      </div>
+    </div>
+    ${sel?`<div class="panel" style="border-color:var(--accent)">
+      <b>${sel.flag} ${esc(sel.name)}</b> <span class="dim">${sel.owner?(sel.owner===d.myCountryId?'(你)':' '+esc(sel.ownerName)):'(无人·AI)'}</span>
+      <div class="dim">领土 ${sel.territory}km² · 人口 ${sel.population}万 · 战力 ${sel.combatPower}</div>
+      <div class="row" style="margin-top:6px">
+        <button class="small bad" data-cmd="attack">⚔ 攻打</button>
+        <button class="small accent" data-cmd="ally">🤝 结盟</button>
+        <button class="small" data-cmd="message">💬 发消息</button>
+        ${d.attacks.some(a=>a.from===d.myCountryId&&a.to===sel.id)?'<button class="small" data-cmd="cancel">停止</button>':''}
+      </div>
+      <input id="msgtxt" placeholder="消息内容(给"+esc(sel.name)+")" maxlength="300" style="margin-top:6px">
+    </div>`:''}
+    <div class="panel">
+      <b>世界版图</b>
+      <div class="grid" style="margin-top:6px">
+      ${d.countries.map(x=>`<div class="country ${GAME.sel===x.id?'sel':''} ${x.owner===d.myCountryId?'mine':''} ${d.attacks.some(a=>a.from===d.myCountryId&&a.to===x.id)||d.attacks.some(a=>a.to===d.myCountryId&&a.from===x.id)?'sel':''}" data-c="${x.id}">
+        <div class="cname">${x.flag} ${esc(x.name)}</div>
+        <div class="bar"><div style="width:${Math.min(100,x.territory/x.maxTerritory*100)}%"></div></div>
+        <div class="dim" style="font-size:10px">${x.territory}km² ${x.owner?(x.owner===d.myCountryId?'你':esc(x.ownerName)):'AI'}</div>
+      </div>`).join('')}
+      </div>
+    </div>
+    <div class="panel"><b>情报/消息</b><div class="log" style="margin-top:4px">
+      ${d.log.map(l=>'<div>· '+esc(l)+'</div>').join('')}
+      ${d.messages.slice(-8).map(m=>{const nm=d.countries.find(x=>x.id===(m.from===d.myCountryId?m.to:m.from))?.name||'?';return '<div class="msg">'+(m.from===d.myCountryId?'我 → ':'<b>'+esc(nm)+'</b> → ')+esc(m.text)+'</div>';}).join('')}
+    </div></div>`;
+  document.querySelectorAll('[data-c]').forEach(el=>el.onclick=()=>{ GAME.sel = el.dataset.c; gameScreen(); });
+  document.querySelectorAll('[data-item]').forEach(b=>b.onclick=async()=>{ await api('/api/game',{action:'buy',game:GAME.gameId,player:GAME.playerId,country:d.myCountryId,item:b.dataset.item}); gameScreen(); });
+  document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=async()=>{
+    const to = sel.id;
+    if (b.dataset.cmd==='attack') { const r=await api('/api/game',{action:'attack',game:GAME.gameId,player:GAME.playerId,from:d.myCountryId,to}); if(!r.ok)alert(r.error); }
+    else if (b.dataset.cmd==='ally') { const r=await api('/api/game',{action:'ally',game:GAME.gameId,player:GAME.playerId,from:d.myCountryId,to}); if(!r.ok)alert(r.error); }
+    else if (b.dataset.cmd==='cancel') { await api('/api/game',{action:'cancel',game:GAME.gameId,player:GAME.playerId,from:d.myCountryId,to}); }
+    else if (b.dataset.cmd==='message') { const t=$('#msgtxt').value.trim(); if(t){ await api('/api/game',{action:'message',game:GAME.gameId,player:GAME.playerId,from:d.myCountryId,to,text:t}); } }
+    gameScreen();
+  });
+  const bb = $('#back'); if (bb) bb.onclick = () => { GAME.gameId=null; ls.set('gid',''); roomScreen(); };
+  if (!GAME.poll) GAME.poll = setInterval(gameScreen, 1000);
+}
+
+// ---------- 启动 ----------
+(async function boot() {
+  if (GAME.gameId) {
+    const r = await api('/api/game?game='+GAME.gameId+'&player='+GAME.playerId);
+    if (r.ok && r.status==='lobby') return lobbyScreen();
+    if (r.ok) return gameScreen();
+  }
+  roomScreen();
+})();
+</script>
+</body>
+</html>
