@@ -173,8 +173,10 @@
       </div>
       <div class="row" style="margin-top:8px">
         <button class="btn ok" id="mailSave">保存邮箱设置</button>
+        <button class="btn" id="mailTest" style="margin-left:8px">测试发信</button>
         <span class="tag" id="mailTag">未配置</span>
       </div>
+      <div id="mailTestOut" class="sub" style="margin-top:8px;white-space:pre-wrap;line-height:1.5"></div>
     </div>
 
     <div class="card">
@@ -260,7 +262,7 @@
     clearBoard: XH.$('#clearBoard'),
     bcText: XH.$('#bcText'), bcSend: XH.$('#bcSend'),
     aiUrl: XH.$('#aiUrl'), aiKey: XH.$('#aiKey'), aiModel: XH.$('#aiModel'), aiSave: XH.$('#aiSave'), aiTag: XH.$('#aiTag'),
-    mailProvider: XH.$('#mailProvider'), mailKey: XH.$('#mailKey'), mailFrom: XH.$('#mailFrom'), mailSave: XH.$('#mailSave'), mailTag: XH.$('#mailTag'),
+    mailProvider: XH.$('#mailProvider'), mailKey: XH.$('#mailKey'), mailFrom: XH.$('#mailFrom'), mailSave: XH.$('#mailSave'), mailTag: XH.$('#mailTag'), mailTest: XH.$('#mailTest'), mailTestOut: XH.$('#mailTestOut'),
     mailApiBlock: XH.$('#mailApiBlock'), mailSmtpBlock: XH.$('#mailSmtpBlock'),
     smtpHost: XH.$('#smtpHost'), smtpPort: XH.$('#smtpPort'), smtpUser: XH.$('#smtpUser'), smtpPass: XH.$('#smtpPass'),
     usersList: XH.$('#usersList'), usersReload: XH.$('#usersReload'),
@@ -852,6 +854,18 @@
       XH.toast('AI 配置已保存');
       loadAi();
     });
+  });
+  SEL.mailTest.addEventListener('click', function () {
+    SEL.mailTestOut.textContent = '测试中…（最多约 15 秒）';
+    XH.api('/api/admin/mail-test').then(function (r) {
+      var d = r.data || {};
+      if (r.ok && d.ok) {
+        SEL.mailTestOut.textContent = (d.steps || []).join('\n') + (d.reach ? '\n✅ SMTP 连通 + 登录成功，发信没问题' : '\n⚠ ' + (d.note || ''));
+      } else {
+        var lines = (d.steps || []).concat([d.error || d.note || '失败']).join('\n');
+        SEL.mailTestOut.textContent = lines;
+      }
+    }).catch(function () { SEL.mailTestOut.textContent = '请求失败（可能是未登录或超时）'; });
   });
   SEL.mailSave.addEventListener('click', function () {
     var cfg = { provider: SEL.mailProvider.value, key: SEL.mailKey.value.trim(), from: SEL.mailFrom.value.trim(),
