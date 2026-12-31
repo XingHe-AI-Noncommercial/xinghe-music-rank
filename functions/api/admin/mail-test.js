@@ -16,7 +16,7 @@ export const onRequestGet = safe(async ({ env, request }) => {
   let sock;
   try {
     const { connect } = await import('cloudflare:sockets');
-    sock = connect({ hostname: host, port });
+    sock = connect({ hostname: host, port, secureTransport: 'starttls' });
     const reader = sock.readable.getReader();
     const writer = sock.writable.getWriter();
     const enc = new TextEncoder(), dec = new TextDecoder();
