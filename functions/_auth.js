@@ -63,7 +63,7 @@ async function sendSMTP({ host, port, user, pass, from, to, subject, html }) {
   }
   try {
     const { connect } = await import('cloudflare:sockets');
-    socket = connect({ hostname: host, port });
+    socket = connect({ hostname: host, port, secureTransport: 'starttls' });
     writer = socket.writable.getWriter();
     reader = socket.readable.getReader();
     await readResp(); // 220 greeting
