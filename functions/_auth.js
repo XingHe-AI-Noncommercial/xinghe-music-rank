@@ -44,7 +44,10 @@ async function sendSMTP({ host, port, user, pass, from, to, subject, html }) {
     if (line[3] === '-') {
       while (true) {
         while (!buf.includes('\n')) {
-          const { value, done } = await reader.read();
+          const { value, done } = await Promise.race([
+            reader.read(),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('SMTP 连接超时（可能云环境不放行该端口）')), 12000)),
+          ]);
           if (done) throw new Error('连接被服务端关闭');
           buf += dec.decode(value);
         }
@@ -63,13 +66,16 @@ async function sendSMTP({ host, port, user, pass, from, to, subject, html }) {
   }
   try {
     const { connect } = await import('cloudflare:sockets');
-    socket = connect({ hostname: host, port, secureTransport: 'starttls' });
+    socket = connect({ hostname: host, port }, { secureTransport: 'starttls' });
     writer = socket.writable.getWriter();
     reader = socket.readable.getReader();
     await readResp(); // 220 greeting
     await cmd('EHLO xinghe.xyz.ci', 250);
     await cmd('STARTTLS', 220);
-    socket.startTls();
+    socket = socket.startTls(); // startTls 返回新 socket，旧的 reader/writer 失效
+    writer = socket.writable.getWriter();
+    reader = socket.readable.getReader();
+    buf = '';
     await cmd('EHLO xinghe.xyz.ci', 250);
     await cmd('AUTH LOGIN', 334);
     await cmd(btoa(user), 334);
