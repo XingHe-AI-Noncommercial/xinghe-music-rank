@@ -31,7 +31,10 @@ async function sendSMTP({ host, port, user, pass, from, to, subject, html }) {
   let buf = '';
   async function readResp() {
     while (!buf.includes('\n')) {
-      const { value, done } = await reader.read();
+      const { value, done } = await Promise.race([
+        reader.read(),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('SMTP 连接超时（可能云环境不放行该端口）')), 12000)),
+      ]);
       if (done) throw new Error('连接被服务端关闭');
       buf += dec.decode(value);
     }
