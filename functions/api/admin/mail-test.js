@@ -31,11 +31,13 @@ export const onRequestGet = safe(async ({ env, request }) => {
     }
     async function cmd(s, expect, ms) {
       await writer.write(enc.encode(s + '\r\n'));
-      const l = await line(ms || 12000);
-      steps.push(s.split(' ')[0] + ' → ' + l.slice(0, 64));
-      const c = parseInt(l.slice(0, 3), 10);
-      if (expect && c !== expect) throw new Error('期望 ' + expect + '，实际 ' + l.slice(0, 80));
-      return l;
+      let l = await line(ms || 12000);
+      const code = parseInt(l.slice(0, 3), 10);
+      let full = l;
+      while (l[3] === '-') { l = await line(ms || 12000); full += ' / ' + l; }
+      steps.push(s.split(' ')[0] + ' → ' + full.slice(0, 110));
+      if (expect && code !== expect) throw new Error('期望 ' + expect + '，实际 ' + full.slice(0, 110));
+      return full;
     }
     steps.push('TCP 连接 ' + host + ':' + port);
     const banner = await line(12000);
