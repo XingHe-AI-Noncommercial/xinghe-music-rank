@@ -1,0 +1,82 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e0e12"><title>星河音浪榜 · AI 对话</title>
+<link rel="stylesheet" href="/assets/style.css">
+<style>
+  body { overflow:hidden; }
+  .chat { display:flex; flex-direction:column; height:calc(100vh - 52px); }
+  .msgs { flex:1; overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:10px; }
+  .m { max-width:84%; padding:9px 12px; border-radius:12px; white-space:pre-wrap; word-break:break-word; font-size:14px; line-height:1.55; }
+  .m.user { align-self:flex-end; background:var(--ok); color:#08120a; border-bottom-right-radius:3px; }
+  .m.ai { align-self:flex-start; background:var(--card); border:1px solid var(--line); border-bottom-left-radius:3px; }
+  .m.warn { background:var(--bad); color:#fff; align-self:center; }
+  .m.typing { color:var(--dim); }
+  .composer { display:flex; gap:8px; padding:10px; border-top:1px solid var(--line); background:var(--bg); }
+  .composer textarea { flex:1; resize:none; height:44px; }
+  .quota { text-align:center; padding:6px; font-size:12px; color:var(--dim); }
+</style>
+</head><body>
+<div class="topbar">
+  <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
+  <span class="badge">AI 对话</span>
+  <div class="right"><button class="btn ghost" id="clear">🗑 清空</button></div>
+</div>
+<div class="wrap chat">
+  <div class="msgs" id="msgs"></div>
+  <div class="quota" id="quota">每天可问 100 次 · 珠宝问题随时问</div>
+  <div class="composer">
+    <textarea id="txt" placeholder="问点珠宝问题，比如：和田玉怎么辨别真假？" maxlength="1000"></textarea>
+    <button class="btn ok" id="send">发送</button>
+  </div>
+</div>
+<script src="/assets/app.js"></script>
+<script>
+(function(){
+  var $ = XH.$, msgs = XH.$('#msgs'), txt = XH.$('#txt'), quota = XH.$('#quota'), send = XH.$('#send'), clear = XH.$('#clear');
+  var KEY = 'xinghe_ai_chat_v1';
+  var conv = [];
+  try { conv = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch(e) { conv = []; }
+
+  function add(role, text, cls) {
+    var d = document.createElement('div');
+    d.className = 'm ' + (cls || role);
+    d.textContent = text;
+    msgs.appendChild(d);
+    msgs.scrollTop = msgs.scrollHeight;
+    return d;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(conv.slice(-40))); } catch(e) {} }
+  function render() {
+    msgs.innerHTML = '';
+    if (!conv.length) add('ai', '你好，我是星河珠宝顾问 💎 钻石、翡翠、和田玉、金银、鉴定真伪、保养选购……珠宝的事都可以问我。', 'ai');
+    conv.forEach(function(m){ add(m.role, m.content, m.role); });
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+  render();
+
+  async function sendMsg() {
+    var t = txt.value.trim();
+    if (!t || send.disabled) return;
+    send.disabled = true;
+    txt.value = '';
+    conv.push({ role:'user', content:t }); add('user', t); save();
+    var typing = add('ai', '思考中…', 'ai typing');
+    var r = await XH.api('/api/ai/chat', { json:{ messages: conv } });
+    typing.remove();
+    if (r.ok) {
+      conv.push({ role:'assistant', content:r.data.reply }); add('ai', r.data.reply); save();
+      quota.textContent = '今天还可问 ' + r.data.remaining + ' 次';
+    } else {
+      var err = (r.data && r.data.error) || '请求失败';
+      add('ai', err, 'warn');
+      if (String(err).includes('用完')) quota.textContent = '今日次数已用完';
+    }
+    send.disabled = false;
+    txt.focus();
+  }
+  send.onclick = sendMsg;
+  txt.addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMsg(); } });
+  clear.onclick = function(){ if (confirm('清空当前对话？')) { conv = []; save(); render(); } };
+})();
+</script>
+</body></html>
