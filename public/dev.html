@@ -123,6 +123,24 @@
     </div>
 
     <div class="card">
+      <h2>🤖 AI 对话设置</h2>
+      <div class="sub">配置你的大模型 API。用户在首页「AI 对话」里提问，普通用户每天 100 次；珠宝顾问提示词已内置，无需另填。</div>
+      <div class="row" style="margin-top:8px">
+        <input class="input grow" id="aiUrl" placeholder="请求地址（OpenAI 兼容 chat/completions，如 https://api.deepseek.com/v1/chat/completions）">
+      </div>
+      <div class="row" style="margin-top:6px">
+        <input class="input grow" id="aiKey" type="password" placeholder="API Key（服务端保管，不会显示到前端）">
+      </div>
+      <div class="row" style="margin-top:6px">
+        <input class="input grow" id="aiModel" placeholder="模型名，如 deepseek-chat / gpt-4o-mini">
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ok" id="aiSave">保存 AI 配置</button>
+        <span class="tag" id="aiTag">未配置</span>
+      </div>
+    </div>
+
+    <div class="card">
       <h2>♾ 无限投票（开发测试）</h2>
       <div class="sub">开启后，仅本控制台的「本期作品」测试投票可用无限票；访客及开发者直接访问公开站仍受每日限额。窗口结束后自动恢复每日限额。</div>
       <div class="row">
@@ -197,6 +215,7 @@
     clearReject: XH.$('#clearReject'), backupBtn: XH.$('#backupBtn'),
     clearBoard: XH.$('#clearBoard'),
     bcText: XH.$('#bcText'), bcSend: XH.$('#bcSend'),
+    aiUrl: XH.$('#aiUrl'), aiKey: XH.$('#aiKey'), aiModel: XH.$('#aiModel'), aiSave: XH.$('#aiSave'), aiTag: XH.$('#aiTag'),
     annText: XH.$('#annText'), annBtn: XH.$('#annBtn'),
     banIp: XH.$('#banIp'), banTtl: XH.$('#banTtl'), banReason: XH.$('#banReason'), banBtn: XH.$('#banBtn'),
     banList: XH.$('#banList'), banEmpty: XH.$('#banEmpty'),
@@ -280,7 +299,7 @@
   // ---- 数据加载 ----
   function loadAll() {
     if (!admin) { return; }
-    syncVote(); syncMaint(); loadOverview(); loadPending(); loadLive(); loadBans(); loadBdays(); loadInfinite();
+    syncVote(); syncMaint(); loadAi(); loadOverview(); loadPending(); loadLive(); loadBans(); loadBdays(); loadInfinite();
   }
   function loadOverview() {
     XH.api('/api/admin/overview').then(function (r) {
@@ -414,6 +433,18 @@
   function syncMaint() {
     XH.api('/api/admin/maintenance').then(function (r) {
       if (r.ok && r.data) { st.maint = !!r.data.on; renderSwitches(); }
+    }).catch(function () {});
+  }
+  function loadAi() {
+    XH.api('/api/admin/ai').then(function (r) {
+      if (!(r.ok && r.data)) return;
+      SEL.aiUrl.value = r.data.url || '';
+      SEL.aiKey.value = r.data.key || '';
+      SEL.aiModel.value = r.data.model || '';
+      var on = !!(r.data.url && r.data.key);
+      SEL.aiTag.textContent = on ? '已配置：' + (r.data.model || '未填模型') : '未配置';
+      SEL.aiTag.style.color = on ? 'var(--ok)' : 'var(--bad)';
+      SEL.aiTag.style.borderColor = on ? 'var(--ok)' : 'var(--bad)';
     }).catch(function () {});
   }
 
@@ -721,6 +752,14 @@
       if (!d) { return; }
       st.maint = on; renderSwitches();
       XH.toast('维护模式：' + (on ? '已开启' : '未开启')); loadAll();
+    });
+  });
+  SEL.aiSave.addEventListener('click', function () {
+    var cfg = { url: SEL.aiUrl.value.trim(), key: SEL.aiKey.value.trim(), model: SEL.aiModel.value.trim() };
+    post('/api/admin/ai', cfg).then(function (d) {
+      if (!d) { return; }
+      XH.toast('AI 配置已保存');
+      loadAi();
     });
   });
   SEL.voteBtn.addEventListener('click', function () {
