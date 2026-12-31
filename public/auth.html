@@ -1,0 +1,102 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e0e12"><title>星河音浪榜 · 账号</title>
+<link rel="stylesheet" href="/assets/style.css">
+<style>
+  .tabs { display:flex; gap:6px; margin-bottom:12px; }
+  .tabs button { flex:1; }
+  .tab-on { border-color:var(--ok); color:var(--ok); }
+  .field { margin-bottom:10px; }
+  .field label { display:block; font-size:12px; color:var(--dim); margin-bottom:4px; }
+  .okmsg { color:var(--ok); font-size:13px; }
+</style>
+</head><body>
+<div class="topbar">
+  <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
+  <span class="badge">账号</span>
+  <div class="right"><a class="btn ghost" href="/">← 首页</a></div>
+</div>
+<div class="wrap" style="max-width:420px">
+  <div id="logged" style="display:none">
+    <div class="card">
+      <h2>👤 已登录</h2>
+      <div class="sub" id="who"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" id="logout">退出登录</button>
+        <a class="btn ghost" href="/ai/">🤖 去 AI 对话</a>
+      </div>
+    </div>
+  </div>
+  <div id="forms">
+    <div class="card">
+      <div class="tabs">
+        <button class="btn" id="tabReg">注册</button>
+        <button class="btn" id="tabLogin">登录</button>
+      </div>
+      <div id="reg">
+        <div class="field"><label>邮箱</label><input class="input" id="rEmail" placeholder="you@example.com"></div>
+        <div class="field"><label>昵称（选填）</label><input class="input" id="rName" placeholder="怎么称呼你"></div>
+        <div class="field"><label>密码（至少 6 位）</label><input class="input" id="rPass" type="password" placeholder="••••••"></div>
+        <div class="row">
+          <button class="btn ok" id="sendCode">获取验证码</button>
+          <span class="okmsg" id="regMsg"></span>
+        </div>
+        <div class="field" style="margin-top:10px"><label>邮箱验证码</label><input class="input" id="rCode" placeholder="6 位数字" inputmode="numeric" maxlength="6"></div>
+        <div class="row">
+          <button class="btn ok" id="regBtn">注册并登录</button>
+        </div>
+      </div>
+      <div id="login" style="display:none">
+        <div class="field"><label>邮箱</label><input class="input" id="lEmail" placeholder="you@example.com"></div>
+        <div class="field"><label>密码</label><input class="input" id="lPass" type="password" placeholder="••••••"></div>
+        <div class="row"><button class="btn ok" id="loginBtn">登录</button><span class="okmsg" id="loginMsg"></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="footer">星河音浪榜 · 账号系统</div>
+</div>
+<script src="/assets/app.js"></script>
+<script>
+(function(){
+  var $ = XH.$;
+  var reg = $('#reg'), login = $('#login'), tabReg = $('#tabReg'), tabLogin = $('#tabLogin');
+  function showTab(isReg) {
+    reg.style.display = isReg ? '' : 'none'; login.style.display = isReg ? 'none' : '';
+    tabReg.className = 'btn' + (isReg ? ' tab-on' : ''); tabLogin.className = 'btn' + (isReg ? '' : ' tab-on');
+  }
+  tabReg.onclick = function(){ showTab(true); }; tabLogin.onclick = function(){ showTab(false); };
+  function showLogged(u) {
+    $('#forms').style.display = 'none'; $('#logged').style.display = '';
+    $('#who').textContent = '你好，' + (u.name || u.email.split('@')[0]) + '（' + u.email + '）';
+  }
+  function err(r) { return (r.data && r.data.error) || '请求失败'; }
+
+  $('#sendCode').onclick = function(){
+    var email = $('#rEmail').value.trim(), name = $('#rName').value.trim(), pass = $('#rPass').value;
+    XH.api('/api/auth/register', { json: { email: email, name: name, password: pass } }).then(function(r){
+      var m = $('#regMsg');
+      if (r.ok) { m.textContent = '✓ ' + (r.data.message || '验证码已发送'); }
+      else { m.textContent = err(r); m.style.color = 'var(--bad)'; setTimeout(function(){ m.style.color='var(--ok)'; m.textContent=''; }, 4000); }
+    });
+  };
+  $('#regBtn').onclick = function(){
+    var email = $('#rEmail').value.trim(), name = $('#rName').value.trim(), pass = $('#rPass').value, code = $('#rCode').value.trim();
+    XH.api('/api/auth/verify', { json: { email: email, name: name, password: pass, code: code } }).then(function(r){
+      if (r.ok) showLogged(r.data.user); else XH.toast(err(r), true);
+    });
+  };
+  $('#loginBtn').onclick = function(){
+    var email = $('#lEmail').value.trim(), pass = $('#lPass').value;
+    XH.api('/api/auth/login', { json: { email: email, password: pass } }).then(function(r){
+      if (r.ok) showLogged(r.data.user); else XH.toast(err(r), true);
+    });
+  };
+  $('#logout').onclick = function(){
+    XH.api('/api/auth/me', { json: {} }).then(function(){
+      location.reload();
+    });
+  };
+  XH.api('/api/auth/me').then(function(r){ if (r.ok && r.data.user) showLogged(r.data.user); });
+})();
+</script>
+</body></html>
