@@ -142,9 +142,16 @@
 
     <div class="card">
       <h2>📧 邮箱设置（注册验证码）</h2>
-      <div class="sub">用户注册时发验证码。用 Resend：resend.com 注册 → 拿 API Key 填下面。发件地址默认 xinghe-ai@xinghe.xyz.ci。</div>
+      <div class="sub">用户注册时发验证码。可选服务商：Brevo（推荐，免费 300/天）、SendGrid（免费 100/天）、Resend。需要在该服务商验证域名 xinghe.xyz.ci 并生成 API Key。</div>
       <div class="row" style="margin-top:8px">
-        <input class="input grow" id="mailKey" type="password" placeholder="Resend API Key（re_xxxx）">
+        <select class="input" id="mailProvider" style="max-width:200px">
+          <option value="brevo">Brevo</option>
+          <option value="sendgrid">SendGrid</option>
+          <option value="resend">Resend</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <input class="input grow" id="mailKey" type="password" placeholder="服务商 API Key">
       </div>
       <div class="row" style="margin-top:6px">
         <input class="input grow" id="mailFrom" placeholder="发件地址（默认 xinghe-ai@xinghe.xyz.ci）">
@@ -153,6 +160,13 @@
         <button class="btn ok" id="mailSave">保存邮箱设置</button>
         <span class="tag" id="mailTag">未配置</span>
       </div>
+    </div>
+
+    <div class="card">
+      <h2>👥 用户管理（批准 ∞ 次 AI 对话）</h2>
+      <div class="sub">AI 对话额度：游客 25 / 登录 50 / 批准 ∞ 每天。批准的用户不受次数限制。</div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="usersReload">刷新列表</button></div>
+      <div id="usersList" style="margin-top:8px"></div>
     </div>
 
     <div class="card">
@@ -231,7 +245,8 @@
     clearBoard: XH.$('#clearBoard'),
     bcText: XH.$('#bcText'), bcSend: XH.$('#bcSend'),
     aiUrl: XH.$('#aiUrl'), aiKey: XH.$('#aiKey'), aiModel: XH.$('#aiModel'), aiSave: XH.$('#aiSave'), aiTag: XH.$('#aiTag'),
-    mailKey: XH.$('#mailKey'), mailFrom: XH.$('#mailFrom'), mailSave: XH.$('#mailSave'), mailTag: XH.$('#mailTag'),
+    mailProvider: XH.$('#mailProvider'), mailKey: XH.$('#mailKey'), mailFrom: XH.$('#mailFrom'), mailSave: XH.$('#mailSave'), mailTag: XH.$('#mailTag'),
+    usersList: XH.$('#usersList'), usersReload: XH.$('#usersReload'),
     annText: XH.$('#annText'), annBtn: XH.$('#annBtn'),
     banIp: XH.$('#banIp'), banTtl: XH.$('#banTtl'), banReason: XH.$('#banReason'), banBtn: XH.$('#banBtn'),
     banList: XH.$('#banList'), banEmpty: XH.$('#banEmpty'),
@@ -315,7 +330,7 @@
   // ---- 数据加载 ----
   function loadAll() {
     if (!admin) { return; }
-    syncVote(); syncMaint(); loadAi(); loadMail(); loadOverview(); loadPending(); loadLive(); loadBans(); loadBdays(); loadInfinite();
+    syncVote(); syncMaint(); loadAi(); loadMail(); loadUsers(); loadOverview(); loadPending(); loadLive(); loadBans(); loadBdays(); loadInfinite();
   }
   function loadOverview() {
     XH.api('/api/admin/overview').then(function (r) {
@@ -466,12 +481,33 @@
   function loadMail() {
     XH.api('/api/admin/mail').then(function (r) {
       if (!(r.ok && r.data)) return;
+      SEL.mailProvider.value = r.data.provider || 'brevo';
       SEL.mailKey.value = r.data.key || '';
       SEL.mailFrom.value = r.data.from || 'xinghe-ai@xinghe.xyz.ci';
       var on = !!r.data.key;
       SEL.mailTag.textContent = on ? '已配置' : '未配置';
       SEL.mailTag.style.color = on ? 'var(--ok)' : 'var(--bad)';
       SEL.mailTag.style.borderColor = on ? 'var(--ok)' : 'var(--bad)';
+    }).catch(function () {});
+  }
+  function loadUsers() {
+    XH.api('/api/admin/users').then(function (r) {
+      if (!(r.ok && r.data)) return;
+      var list = r.data.users || [];
+      if (!list.length) { SEL.usersList.innerHTML = '<div class="sub">还没有用户注册</div>'; return; }
+      var h = '';
+      list.forEach(function (u) {
+        h += '<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0">' +
+          '<div><b>' + (u.name || u.email.split('@')[0]) + '</b> <span class="dim" style="font-size:12px">' + u.email + '</span>' +
+          (u.approved ? ' <span class="tag" style="color:var(--ok);border-color:var(--ok)">已批准 ∞</span>' : '') + '</div>' +
+          '<button class="btn ' + (u.approved ? 'warn' : 'ok') + '" data-uid="' + u.id + '" data-appr="' + (u.approved ? '0' : '1') + '">' + (u.approved ? '取消批准' : '批准') + '</button></div>';
+      });
+      SEL.usersList.innerHTML = h;
+      SEL.usersList.querySelectorAll('button[data-uid]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          post('/api/admin/users', { id: b.dataset.uid, approved: b.dataset.appr === '1' }).then(function () { loadUsers(); });
+        });
+      });
     }).catch(function () {});
   }
 
@@ -790,13 +826,14 @@
     });
   });
   SEL.mailSave.addEventListener('click', function () {
-    var cfg = { key: SEL.mailKey.value.trim(), from: SEL.mailFrom.value.trim() };
+    var cfg = { provider: SEL.mailProvider.value, key: SEL.mailKey.value.trim(), from: SEL.mailFrom.value.trim() };
     post('/api/admin/mail', cfg).then(function (d) {
       if (!d) { return; }
       XH.toast('邮箱设置已保存');
       loadMail();
     });
   });
+  SEL.usersReload.addEventListener('click', function () { loadUsers(); });
   SEL.voteBtn.addEventListener('click', function () {
     var open = !(st.vote === true);
     post('/api/admin/vote', { open: open }).then(function (d) {
