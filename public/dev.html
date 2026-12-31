@@ -142,16 +142,31 @@
 
     <div class="card">
       <h2>📧 邮箱设置（注册验证码）</h2>
-      <div class="sub">用户注册时发验证码。可选服务商：Brevo（推荐，免费 300/天）、SendGrid（免费 100/天）、Resend。需要在该服务商验证域名 xinghe.xyz.ci 并生成 API Key。</div>
+      <div class="sub">用户注册时发验证码。可选：Zoho（你的邮箱，用应用专用密码）、Brevo、SendGrid、Resend。选 Zoho 时填下面 SMTP 四项；其他填 API Key。</div>
       <div class="row" style="margin-top:8px">
         <select class="input" id="mailProvider" style="max-width:200px">
+          <option value="zoho">Zoho（邮箱）</option>
           <option value="brevo">Brevo</option>
           <option value="sendgrid">SendGrid</option>
           <option value="resend">Resend</option>
         </select>
       </div>
-      <div class="row" style="margin-top:6px">
-        <input class="input grow" id="mailKey" type="password" placeholder="服务商 API Key">
+      <div id="mailApiBlock">
+        <div class="row" style="margin-top:6px">
+          <input class="input grow" id="mailKey" type="password" placeholder="服务商 API Key">
+        </div>
+      </div>
+      <div id="mailSmtpBlock" style="display:none">
+        <div class="row" style="margin-top:6px">
+          <input class="input grow" id="smtpHost" placeholder="SMTP 服务器（smtp.zoho.com）">
+          <input class="input" id="smtpPort" placeholder="587" style="max-width:90px">
+        </div>
+        <div class="row" style="margin-top:6px">
+          <input class="input grow" id="smtpUser" placeholder="邮箱（xinghe-ai@xinghe.xyz.ci）">
+        </div>
+        <div class="row" style="margin-top:6px">
+          <input class="input grow" id="smtpPass" type="password" placeholder="应用专用密码">
+        </div>
       </div>
       <div class="row" style="margin-top:6px">
         <input class="input grow" id="mailFrom" placeholder="发件地址（默认 xinghe-ai@xinghe.xyz.ci）">
@@ -246,6 +261,8 @@
     bcText: XH.$('#bcText'), bcSend: XH.$('#bcSend'),
     aiUrl: XH.$('#aiUrl'), aiKey: XH.$('#aiKey'), aiModel: XH.$('#aiModel'), aiSave: XH.$('#aiSave'), aiTag: XH.$('#aiTag'),
     mailProvider: XH.$('#mailProvider'), mailKey: XH.$('#mailKey'), mailFrom: XH.$('#mailFrom'), mailSave: XH.$('#mailSave'), mailTag: XH.$('#mailTag'),
+    mailApiBlock: XH.$('#mailApiBlock'), mailSmtpBlock: XH.$('#mailSmtpBlock'),
+    smtpHost: XH.$('#smtpHost'), smtpPort: XH.$('#smtpPort'), smtpUser: XH.$('#smtpUser'), smtpPass: XH.$('#smtpPass'),
     usersList: XH.$('#usersList'), usersReload: XH.$('#usersReload'),
     annText: XH.$('#annText'), annBtn: XH.$('#annBtn'),
     banIp: XH.$('#banIp'), banTtl: XH.$('#banTtl'), banReason: XH.$('#banReason'), banBtn: XH.$('#banBtn'),
@@ -481,15 +498,26 @@
   function loadMail() {
     XH.api('/api/admin/mail').then(function (r) {
       if (!(r.ok && r.data)) return;
-      SEL.mailProvider.value = r.data.provider || 'brevo';
+      SEL.mailProvider.value = r.data.provider || 'zoho';
       SEL.mailKey.value = r.data.key || '';
       SEL.mailFrom.value = r.data.from || 'xinghe-ai@xinghe.xyz.ci';
-      var on = !!r.data.key;
+      SEL.smtpHost.value = r.data.smtp_host || 'smtp.zoho.com';
+      SEL.smtpPort.value = r.data.smtp_port || '587';
+      SEL.smtpUser.value = r.data.smtp_user || '';
+      SEL.smtpPass.value = r.data.smtp_pass || '';
+      mailProviderUI();
+      var on = !!r.data.key || (r.data.provider === 'zoho' && !!r.data.smtp_user);
       SEL.mailTag.textContent = on ? '已配置' : '未配置';
       SEL.mailTag.style.color = on ? 'var(--ok)' : 'var(--bad)';
       SEL.mailTag.style.borderColor = on ? 'var(--ok)' : 'var(--bad)';
     }).catch(function () {});
   }
+  function mailProviderUI() {
+    var isZoho = SEL.mailProvider.value === 'zoho';
+    SEL.mailSmtpBlock.style.display = isZoho ? '' : 'none';
+    SEL.mailApiBlock.style.display = isZoho ? 'none' : '';
+  }
+  SEL.mailProvider.addEventListener('change', mailProviderUI);
   function loadUsers() {
     XH.api('/api/admin/users').then(function (r) {
       if (!(r.ok && r.data)) return;
@@ -826,7 +854,8 @@
     });
   });
   SEL.mailSave.addEventListener('click', function () {
-    var cfg = { provider: SEL.mailProvider.value, key: SEL.mailKey.value.trim(), from: SEL.mailFrom.value.trim() };
+    var cfg = { provider: SEL.mailProvider.value, key: SEL.mailKey.value.trim(), from: SEL.mailFrom.value.trim(),
+      smtp_host: SEL.smtpHost.value.trim(), smtp_port: SEL.smtpPort.value.trim(), smtp_user: SEL.smtpUser.value.trim(), smtp_pass: SEL.smtpPass.value.trim() };
     post('/api/admin/mail', cfg).then(function (d) {
       if (!d) { return; }
       XH.toast('邮箱设置已保存');
