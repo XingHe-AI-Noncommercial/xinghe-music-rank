@@ -141,6 +141,21 @@
     </div>
 
     <div class="card">
+      <h2>📧 邮箱设置（注册验证码）</h2>
+      <div class="sub">用户注册时发验证码。用 Resend：resend.com 注册 → 拿 API Key 填下面。发件地址默认 xinghe-ai@xinghe.xyz.ci。</div>
+      <div class="row" style="margin-top:8px">
+        <input class="input grow" id="mailKey" type="password" placeholder="Resend API Key（re_xxxx）">
+      </div>
+      <div class="row" style="margin-top:6px">
+        <input class="input grow" id="mailFrom" placeholder="发件地址（默认 xinghe-ai@xinghe.xyz.ci）">
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ok" id="mailSave">保存邮箱设置</button>
+        <span class="tag" id="mailTag">未配置</span>
+      </div>
+    </div>
+
+    <div class="card">
       <h2>♾ 无限投票（开发测试）</h2>
       <div class="sub">开启后，仅本控制台的「本期作品」测试投票可用无限票；访客及开发者直接访问公开站仍受每日限额。窗口结束后自动恢复每日限额。</div>
       <div class="row">
@@ -216,6 +231,7 @@
     clearBoard: XH.$('#clearBoard'),
     bcText: XH.$('#bcText'), bcSend: XH.$('#bcSend'),
     aiUrl: XH.$('#aiUrl'), aiKey: XH.$('#aiKey'), aiModel: XH.$('#aiModel'), aiSave: XH.$('#aiSave'), aiTag: XH.$('#aiTag'),
+    mailKey: XH.$('#mailKey'), mailFrom: XH.$('#mailFrom'), mailSave: XH.$('#mailSave'), mailTag: XH.$('#mailTag'),
     annText: XH.$('#annText'), annBtn: XH.$('#annBtn'),
     banIp: XH.$('#banIp'), banTtl: XH.$('#banTtl'), banReason: XH.$('#banReason'), banBtn: XH.$('#banBtn'),
     banList: XH.$('#banList'), banEmpty: XH.$('#banEmpty'),
@@ -299,7 +315,7 @@
   // ---- 数据加载 ----
   function loadAll() {
     if (!admin) { return; }
-    syncVote(); syncMaint(); loadAi(); loadOverview(); loadPending(); loadLive(); loadBans(); loadBdays(); loadInfinite();
+    syncVote(); syncMaint(); loadAi(); loadMail(); loadOverview(); loadPending(); loadLive(); loadBans(); loadBdays(); loadInfinite();
   }
   function loadOverview() {
     XH.api('/api/admin/overview').then(function (r) {
@@ -445,6 +461,17 @@
       SEL.aiTag.textContent = on ? '已配置：' + (r.data.model || '未填模型') : '未配置';
       SEL.aiTag.style.color = on ? 'var(--ok)' : 'var(--bad)';
       SEL.aiTag.style.borderColor = on ? 'var(--ok)' : 'var(--bad)';
+    }).catch(function () {});
+  }
+  function loadMail() {
+    XH.api('/api/admin/mail').then(function (r) {
+      if (!(r.ok && r.data)) return;
+      SEL.mailKey.value = r.data.key || '';
+      SEL.mailFrom.value = r.data.from || 'xinghe-ai@xinghe.xyz.ci';
+      var on = !!r.data.key;
+      SEL.mailTag.textContent = on ? '已配置' : '未配置';
+      SEL.mailTag.style.color = on ? 'var(--ok)' : 'var(--bad)';
+      SEL.mailTag.style.borderColor = on ? 'var(--ok)' : 'var(--bad)';
     }).catch(function () {});
   }
 
@@ -760,6 +787,14 @@
       if (!d) { return; }
       XH.toast('AI 配置已保存');
       loadAi();
+    });
+  });
+  SEL.mailSave.addEventListener('click', function () {
+    var cfg = { key: SEL.mailKey.value.trim(), from: SEL.mailFrom.value.trim() };
+    post('/api/admin/mail', cfg).then(function (d) {
+      if (!d) { return; }
+      XH.toast('邮箱设置已保存');
+      loadMail();
     });
   });
   SEL.voteBtn.addEventListener('click', function () {
