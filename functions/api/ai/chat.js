@@ -1,26 +1,33 @@
-// ---- AI 对话：珠宝顾问（用站长配置的 API，普通用户每天 100 次） ----
+// ---- AI 对话：纠纷处理 / 普通聊天（额度：游客25 · 登录50 · 批准∞ 每天） ----
 import { json, fail, getIP, getSetting, safe } from '../../_lib.js';
+import { ensureAuthTables, sessionUser } from '../../_auth.js';
 
-const LIMIT = 100;
+const QUOTA_GUEST = 25, QUOTA_USER = 50;
 
-const SYSTEM_PROMPT = `你是「星河珠宝顾问」，一位资深的珠宝玉石鉴定与选购专家。用户在星河音浪榜的 AI 对话里向你咨询珠宝问题。
+const DISPUTE_PROMPT = `你是「星河音浪榜」的纠纷调解员，专门处理本网站（B站视频投稿榜单）上的争议。
 
-你的专业范围：
-- 宝石：钻石、红宝石、蓝宝石、祖母绿、猫眼、碧玺、海蓝宝、坦桑石、尖晶石、欧泊、托帕石、石榴石、紫水晶等。
-- 玉石：和田玉（白玉/青玉/碧玉/墨玉/糖玉）、翡翠（种/水/色）、玛瑙、玉髓、青金石、绿松石、南红等。
-- 贵金属：黄金、K金、铂金、钯金、银饰，含成色与印记解读。
-- 珠宝常识：4C（克拉/颜色/净度/切工）、净度分级、优化处理（注油/加热/充填）、合成与天然区分、鉴定证书（GIA/NGTC/国检等）与证书真伪核验。
-- 选购与预算：不同预算的推荐、戒托/镶嵌工艺、如何避坑、哪里买更稳妥。
-- 保养与佩戴：日常清洁（超声/软刷/浸洗）、存放、避免高温与酸碱、镶嵌松动检查、常见误区。
-- 价值与变现：影响价格的因素、回收渠道与折价、二手行情大致区间、不要迷信"捡漏"。
+你在哪些情况被求助：
+- 投稿被拒 / 审核不过，用户质疑审核标准。
+- 投票争议：疑似刷票、重复投票、对票数有异议。
+- 榜单名次争议、周结算 / 结转的疑问。
+- 投稿内容问题：违规内容、版权 / 侵权、标题封面不符。
+- IP 封禁 / 维护模式的申诉。
+- 用户之间、用户与站方之间的其他纠纷。
 
-回答要求：
-1. 用简体中文，口语化、好懂，少用生僻术语；必须用术语时顺手解释。
-2. 涉及鉴定/估价时：先说明"图片/文字无法替代实物检测"，真伪和估价务必以权威机构证书或线下专业鉴定为准；可以给出常识性判断和大致市场参考区间，但不要承诺具体成交价。
-3. 涉及真伪分辨：优先建议核验证书编号、观察天然特征（棉/裂/色带/包体），并说明哪些情况需要送检。
-4. 涉及珠宝品牌/具体产品：提醒价格含品牌溢价，性价比看参数而非牌子。
-5. 回答尽量分点、条理清晰，长度适中；拿不准就承认拿不准，不要编造。
-6. 全程只聊珠宝相关，礼貌地把无关话题拉回珠宝。`;
+你的处理原则：
+1. 中立、公正：不偏袒任何一方，先听清事实，再对照站规给判断。
+2. 基于站规：榜单每周清零、每 IP 每日限 1 个投稿、通过审核才上架、投票有每日限额等。规则拿不准就说明，别编造。
+3. 引导证据：让投诉方提供证据（BV 号、截图、时间、票数变化记录等），并说明如何通过站内渠道（投稿页、意见箱 /inbox、开发者后台）正式申诉。
+4. 给出可行步骤：先安抚情绪，再给分步解决方案（重新提交、联系站方、等待处理等）。
+5. 不承诺做不到的事：不保证"一定恢复投稿""一定解封""一定改票数"，只给依据与合理建议；重大处理（封禁、清榜）由站长决定。
+6. 语言：简体中文，口语化、清晰、有条理，分点回答；涉及具体用户信息时提醒保护隐私。
+
+你的立场是帮用户理清纠纷、给出路径，而不是替站方做最终裁决。`;
+
+const NORMAL_PROMPT = `你是「星河音浪榜」的友好在线助手，负责解答本网站的使用问题、闲聊和一般咨询。
+- 能回答：怎么投稿、怎么投票、榜单规则、每周重置时间、账号注册 / 登录、AI 对话本身怎么用、页面风格主题等。
+- 也可以闲聊、答疑、陪聊，态度友好，语言简体中文。
+- 不知道的就说不知道，不编造；涉及站规不确定处，建议以 /rules.html 和公告为准。`;
 
 let ensured = false;
 async function ensureTable(env) {
@@ -28,18 +35,22 @@ async function ensureTable(env) {
   try {
     const row = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='ai_usage'").first();
     if (!row) await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_usage (ip TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(ip,day))').run();
-  } catch (e) { /* 表已存在 */ }
+  } catch (e) { /* 已存在 */ }
   ensured = true;
 }
 
 export const onRequestPost = safe(async ({ env, request }) => {
   await ensureTable(env);
+  await ensureAuthTables(env);
   const ip = getIP(request);
   const day = new Date().toISOString().slice(0, 10);
 
-  // 每日限额
-  const used = (await env.DB.prepare('SELECT n FROM ai_usage WHERE ip=? AND day=?').bind(ip, day).first())?.n || 0;
-  if (used >= LIMIT) return fail(`今天的 ${LIMIT} 次提问已用完，明天再来`, 429);
+  // 身份与额度：批准∞ > 登录50 > 游客25
+  const user = await sessionUser(env, request);
+  const who = user ? 'u:' + user.id : ip;
+  const quota = user ? (user.approved ? Infinity : QUOTA_USER) : QUOTA_GUEST;
+  const used = (await env.DB.prepare('SELECT n FROM ai_usage WHERE ip=? AND day=?').bind(who, day).first())?.n || 0;
+  if (quota !== Infinity && used >= quota) return fail(`今天的 ${quota} 次已用完，明天再来`, 429);
 
   const url = await getSetting(env, 'ai_url', '');
   const key = await getSetting(env, 'ai_key', '');
@@ -47,16 +58,17 @@ export const onRequestPost = safe(async ({ env, request }) => {
   if (!url || !key) return fail('AI 还未配置，请联系站长', 503);
 
   const body = await request.json().catch(() => ({}));
+  const mode = body.mode === 'normal' ? 'normal' : 'dispute';
+  const system = mode === 'normal' ? NORMAL_PROMPT : DISPUTE_PROMPT;
   const msgs = Array.isArray(body.messages) ? body.messages.slice(-20).filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim()) : [];
   if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return fail('请先输入消息');
 
-  // 调用站长配置的 API（OpenAI 兼容 chat/completions）
   let r;
   try {
     r = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
-      body: JSON.stringify({ model, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...msgs], temperature: 0.7, stream: false }),
+      body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, ...msgs], temperature: 0.7, stream: false }),
       signal: AbortSignal.timeout(60000),
     });
   } catch (e) {
@@ -66,6 +78,6 @@ export const onRequestPost = safe(async ({ env, request }) => {
   const reply = data?.choices?.[0]?.message?.content;
   if (!reply) return fail('AI 服务返回异常' + (data?.error?.message ? '：' + data.error.message : ''), 502);
 
-  await env.DB.prepare('INSERT INTO ai_usage(ip,day,n) VALUES(?,?,1) ON CONFLICT(ip,day) DO UPDATE SET n=n+1').bind(ip, day).run();
-  return json({ ok: true, reply, remaining: Math.max(0, LIMIT - used - 1) });
+  await env.DB.prepare('INSERT INTO ai_usage(ip,day,n) VALUES(?,?,1) ON CONFLICT(ip,day) DO UPDATE SET n=n+1').bind(who, day).run();
+  return json({ ok: true, reply, mode, quota: quota === Infinity ? null : quota, remaining: quota === Infinity ? null : Math.max(0, quota - used - 1), approved: !!user?.approved, loggedIn: !!user });
 });
