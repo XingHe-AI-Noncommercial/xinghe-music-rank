@@ -16,9 +16,9 @@ export const onRequestGet = safe(async ({ env, request }) => {
   let sock;
   try {
     const { connect } = await import('cloudflare:sockets');
-    sock = connect({ hostname: host, port, secureTransport: 'starttls' });
-    const reader = sock.readable.getReader();
-    const writer = sock.writable.getWriter();
+    sock = connect({ hostname: host, port }, { secureTransport: 'starttls' });
+    let reader = sock.readable.getReader();
+    let writer = sock.writable.getWriter();
     const enc = new TextEncoder(), dec = new TextDecoder();
     let buf = '';
     async function line(ms) {
@@ -44,7 +44,10 @@ export const onRequestGet = safe(async ({ env, request }) => {
     steps.push('BANNER → ' + banner.slice(0, 64));
     await cmd('EHLO xinghe.xyz.ci', 250);
     await cmd('STARTTLS', 220);
-    sock.startTls();
+    sock = sock.startTls(); // 返回新 socket，旧 reader/writer 失效
+    reader = sock.readable.getReader();
+    writer = sock.writable.getWriter();
+    buf = '';
     steps.push('TLS 升级 ✓');
     await cmd('EHLO xinghe.xyz.ci', 250);
     await cmd('AUTH LOGIN', 334);
