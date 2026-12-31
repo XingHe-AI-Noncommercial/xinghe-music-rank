@@ -24,11 +24,81 @@ async function sha256(s) {
 export async function hashPassword(password, salt) { return sha256(salt + '::' + password); }
 export function randomToken() { return crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, ''); }
 
-// 邮件发送（支持 resend / brevo / sendgrid，读 settings.mail_provider）
+// SMTP 发信（STARTTLS，cloudflare:sockets）—— 用于 Zoho 等 SMTP 服务
+async function sendSMTP({ host, port, user, pass, from, to, subject, html }) {
+  let socket, writer, reader;
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  let buf = '';
+  async function readResp() {
+    while (!buf.includes('\n')) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error('连接被服务端关闭');
+      buf += dec.decode(value);
+    }
+    let line = buf.slice(0, buf.indexOf('\n'));
+    buf = buf.slice(buf.indexOf('\n') + 1);
+    const code = parseInt(line.slice(0, 3), 10);
+    if (line[3] === '-') {
+      while (true) {
+        while (!buf.includes('\n')) {
+          const { value, done } = await reader.read();
+          if (done) throw new Error('连接被服务端关闭');
+          buf += dec.decode(value);
+        }
+        const l = buf.slice(0, buf.indexOf('\n'));
+        buf = buf.slice(buf.indexOf('\n') + 1);
+        if (l[3] === ' ') break;
+      }
+    }
+    return { code, line };
+  }
+  async function cmd(s, expect) {
+    await writer.write(enc.encode(s + '\r\n'));
+    const r = await readResp();
+    if (expect && r.code !== expect) throw new Error('SMTP ' + r.code + '：' + r.line);
+    return r;
+  }
+  try {
+    const { connect } = await import('cloudflare:sockets');
+    socket = connect({ hostname: host, port });
+    writer = socket.writable.getWriter();
+    reader = socket.readable.getReader();
+    await readResp(); // 220 greeting
+    await cmd('EHLO xinghe.xyz.ci', 250);
+    await cmd('STARTTLS', 220);
+    socket.startTls();
+    await cmd('EHLO xinghe.xyz.ci', 250);
+    await cmd('AUTH LOGIN', 334);
+    await cmd(btoa(user), 334);
+    await cmd(btoa(pass), 235);
+    await cmd('MAIL FROM:<' + from + '>', 250);
+    await cmd('RCPT TO:<' + to + '>', 250);
+    await cmd('DATA', 354);
+    const msg = 'From: ' + from + '\r\nTo: ' + to + '\r\nSubject: ' + String(subject).replace(/\r?\n/g, ' ') + '\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n' + html + '\r\n.\r\n';
+    await writer.write(enc.encode(msg));
+    await readResp(); // 250 邮件已接受
+    await cmd('QUIT', 221);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: 'SMTP 发送失败：' + (e.message || e) };
+  } finally {
+    try { if (socket) await socket.close(); } catch (e) { /* 忽略 */ }
+  }
+}
+
+// 邮件发送（支持 brevo / sendgrid / resend / zoho，读 settings.mail_provider）
 export async function sendMail(env, to, subject, html) {
   const provider = (await getSetting(env, 'mail_provider', 'brevo')) || 'brevo';
-  const key = await getSetting(env, 'mail_api_key', '');
   const from = await getSetting(env, 'mail_from', 'xinghe-ai@xinghe.xyz.ci');
+  if (provider === 'zoho') {
+    const user = await getSetting(env, 'mail_smtp_user', '');
+    const pass = await getSetting(env, 'mail_smtp_pass', '');
+    if (!user || !pass) return { ok: false, error: '未配置 Zoho SMTP 账号（邮箱/应用专用密码）' };
+    const host = await getSetting(env, 'mail_smtp_host', 'smtp.zoho.com');
+    const port = parseInt(await getSetting(env, 'mail_smtp_port', '587'), 10) || 587;
+    return sendSMTP({ host, port, user, pass, from, to, subject, html });
+  }
+  const key = await getSetting(env, 'mail_api_key', '');
   if (!key) return { ok: false, error: '邮件服务未配置，请站长在开发后台设置 API Key' };
   let url, headers, body;
   if (provider === 'resend') {
