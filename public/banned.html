@@ -7,36 +7,36 @@
   <div class="hero" style="max-width:560px">
     <div class="star">🚫</div>
     <h1>您已被封禁</h1>
-    <p>由于异常行为，您的 IP 已被暂时封禁</p>
+    <p id="reason">由于违反社区规范，您已被暂时封禁</p>
     <div class="badge" id="left" style="margin-top:12px;display:inline-block">剩余时间：获取中…</div>
   </div>
 </div>
 <script>
 (function () {
-  var el = document.getElementById('left');
+  var el = document.getElementById('left'), reasonEl = document.getElementById('reason');
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function fmt(ms) {
     if (ms <= 0) return '已结束';
     var s = Math.floor(ms / 1000);
     var d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-    var out = (d > 0 ? d + '天 ' : '') + pad(h) + ':' + pad(m) + ':' + pad(sec);
-    return out;
-  }
-  function show(until) {
-    if (!el) return;
-    if (!until) { el.textContent = '剩余时间：未知'; return; }
-    var t = new Date(until).getTime();
-    if (!isNaN(t)) { el.textContent = '剩余时间：' + fmt(t - Date.now()); return; }
-    el.textContent = '剩余时间：' + until;
+    return (d > 0 ? d + '天 ' : '') + pad(h) + ':' + pad(m) + ':' + pad(sec);
   }
   try {
     fetch('/api/ban/check').then(function (r) { return r.json(); }).then(function (j) {
-      if (j && j.data && j.data.until != null) show(j.data.until);
-      else if (j && j.until != null) show(j.until);
-      else if (j && j.ok === false && j.error) show(null);
-      else show(null);
-    }).catch(function () { show(null); });
-  } catch (e) { show(null); }
+      var d = (j && j.data) ? j.data : j;
+      if (!d) { el.textContent = '剩余时间：未知'; return; }
+      if (reasonEl) {
+        var type = d.type === 'account' ? '账号' : (d.type === 'ip' ? 'IP' : '');
+        reasonEl.textContent = (type ? '您的' + type + '已被封禁' : '您已被封禁') + (d.reason ? '：' + d.reason : '');
+      }
+      if (d.until) {
+        var t = new Date(d.until).getTime();
+        el.textContent = '剩余时间：' + (isNaN(t) ? d.until : fmt(t - Date.now()));
+      } else {
+        el.textContent = '永久封禁';
+      }
+    }).catch(function () { el.textContent = '剩余时间：未知'; });
+  } catch (e) { el.textContent = '剩余时间：未知'; }
 })();
 </script>
 </body></html>
