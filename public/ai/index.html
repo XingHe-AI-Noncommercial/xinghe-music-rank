@@ -33,6 +33,10 @@
     <button class="btn" id="mClear">🧹 清除上下文</button>
   </div>
   <div class="quota" id="quota">正在获取额度…</div>
+  <div class="row" style="flex-shrink:0;margin-bottom:8px">
+    <span style="font-size:12px;color:var(--dim)">模型</span>
+    <select class="input" id="modelSel" style="max-width:240px"></select>
+  </div>
   <div class="msgs" id="msgs"></div>
   <div class="composer">
     <textarea id="txt" placeholder="输入消息，Enter 发送，Shift+Enter 换行" rows="1"></textarea>
@@ -45,11 +49,26 @@
   var $ = XH.$;
   var msgsEl = $('#msgs'), txt = $('#txt'), sendBtn = $('#send'), quotaEl = $('#quota');
   var mDispute = $('#mDispute'), mNormal = $('#mNormal');
-  var state = { mode: 'dispute', messages: [], user: null, quota: null, remaining: null, busy: false };
+  var state = { mode: 'dispute', messages: [], user: null, quota: null, remaining: null, busy: false, model: 'sensenova-6.9-flash' };
+  var MODEL_USER = 'sensenova-6.9-flash', MODEL_GUEST = 'sensenova-6.8-flash-lite';
+  var modelSel = $('#modelSel');
+  function renderModels(){
+    if (state.user) {
+      modelSel.innerHTML = '<option value="' + MODEL_USER + '">sensenova-6.9-flash</option><option value="' + MODEL_GUEST + '">sensenova-6.8-flash-lite</option>';
+      modelSel.disabled = false;
+      if (state.model !== MODEL_USER && state.model !== MODEL_GUEST) state.model = MODEL_USER;
+      modelSel.value = state.model;
+    } else {
+      modelSel.innerHTML = '<option value="' + MODEL_GUEST + '">sensenova-6.8-flash-lite</option>';
+      modelSel.disabled = true;
+      state.model = MODEL_GUEST;
+    }
+  }
+  modelSel.onchange = function(){ state.model = modelSel.value; save(); };
   var KEY = 'xinghe_ai_chat_v1';
 
-  function save(){ try { localStorage.setItem(KEY, JSON.stringify({ mode: state.mode, messages: state.messages })); } catch(e){} }
-  function load(){ try { var d = JSON.parse(localStorage.getItem(KEY) || '{}'); if (Array.isArray(d.messages)) state.messages = d.messages; if (d.mode) state.mode = d.mode; } catch(e){} }
+  function save(){ try { localStorage.setItem(KEY, JSON.stringify({ mode: state.mode, messages: state.messages, model: state.model })); } catch(e){} }
+  function load(){ try { var d = JSON.parse(localStorage.getItem(KEY) || '{}'); if (Array.isArray(d.messages)) state.messages = d.messages; if (d.mode) state.mode = d.mode; if (d.model) state.model = d.model; } catch(e){} }
 
   function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function addMsg(role, text){
@@ -107,7 +126,7 @@
     state.busy = true;
     sendBtn.disabled = true; sendBtn.textContent = '发送中…';
     var typing = addMsg('ai', ''); typing.classList.add('typing'); typing.textContent = '思考中…';
-    var payload = { mode: state.mode, messages: state.messages.slice(-20) };
+    var payload = { mode: state.mode, model: state.model, messages: state.messages.slice(-20) };
     XH.api('/api/ai/chat', { json: payload }).then(function(r){
       typing.remove();
       if (r.ok) {
@@ -134,6 +153,7 @@
   renderAll();
   XH.api('/api/auth/me').then(function(r){
     if (r.ok) state.user = r.data.user;
+    renderModels();
     quotaEl.textContent = quotaText();
   }).catch(function(){ quotaEl.textContent = quotaText(); });
   autoHeight();
