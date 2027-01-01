@@ -2,7 +2,7 @@
 import { json, fail, periodStart, UNIT, biliScore, safe, requireAdmin, carryPeriod } from '../../_lib.js';
 
 async function _get({ env, request }) {
-  if (!(await requireAdmin(env, request))) return fail('未授权', 401);
+  if (!(await requireAdmin(env, request, 'overview'))) return fail('未授权', 401);
   await carryPeriod(env);
   const P0 = periodStart(new Date());
   const N = 26; // 往前 26 个周期（约一年）
