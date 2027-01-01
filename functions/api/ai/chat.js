@@ -1,5 +1,5 @@
 // ---- AI 对话：纠纷处理 / 普通聊天（额度：游客25 · 登录50 · 批准∞ 每天） ----
-import { json, fail, getIP, getSetting, safe, banIP, banIPsOfUser, recordUserIP, normalizeIP, getAdmin } from '../../_lib.js';
+import { json, fail, getIP, getSetting, setSetting, safe, banIP, banIPsOfUser, recordUserIP, normalizeIP, getAdmin } from '../../_lib.js';
 import { ensureAuthTables, sessionUser, banUser } from '../../_auth.js';
 import { guard } from '../_guard.js';
 
@@ -97,18 +97,19 @@ export const onRequestPost = safe(async ({ env, request }) => {
 
   // 身份与额度：批准∞ > 登录50 > 游客25
   const user = await sessionUser(env, request);
+  const admin = await getAdmin(env, request);
   if (user) { try { await recordUserIP(env, user.id, ip); } catch (e) { /* 记录失败不阻塞 */ } }
-  if ((await getSetting(env, 'ai_login_only', '0')) === '1' && !user) return fail('请先登录后再使用 AI 对话', 401);
+  if ((await getSetting(env, 'ai_login_only', '0')) === '1' && !user && !admin) return fail('请先登录后再使用 AI 对话', 401);
   const who = user ? 'u:' + user.id : ip;
-  const quota = user ? (user.approved ? Infinity : QUOTA_USER) : QUOTA_GUEST;
+  const quota = admin ? Infinity : (user ? (user.approved ? Infinity : QUOTA_USER) : QUOTA_GUEST);
   const used = (await env.DB.prepare('SELECT n FROM ai_usage WHERE ip=? AND day=?').bind(who, day).first())?.n || 0;
   if (quota !== Infinity && used >= quota) return fail(`今天的 ${quota} 次已用完，明天再来`, 429);
 
   // 每分钟限速（防脚本刷 / 反代放大）
   const minute = Math.floor(Date.now() / 60000);
   const rl = await env.DB.prepare('SELECT n FROM ai_rl WHERE key=? AND minute=?').bind(who, String(minute)).first();
-  if (rl && rl.n >= 8) return fail('请求过于频繁，请稍后再试', 429);
-  await env.DB.prepare('INSERT INTO ai_rl(key,minute,n) VALUES(?,?,1) ON CONFLICT(key,minute) DO UPDATE SET n=n+1').bind(who, String(minute)).run();
+  if (!admin && rl && rl.n >= 8) return fail('请求过于频繁，请稍后再试', 429);
+  if (!admin) await env.DB.prepare('INSERT INTO ai_rl(key,minute,n) VALUES(?,?,1) ON CONFLICT(key,minute) DO UPDATE SET n=n+1').bind(who, String(minute)).run();
 
   const url = await getSetting(env, 'ai_url', '');
   const key = await getSetting(env, 'ai_key', '');
@@ -117,9 +118,12 @@ export const onRequestPost = safe(async ({ env, request }) => {
   if (!url || !key) return fail('AI 还未配置，请联系站长', 503);
 
   const body = await request.json().catch(() => ({}));
-  // 模型选择：登录用户可选 6.9 / 6.8；游客只能 6.8-lite
+  // 模型选择：登录用户可选 6.9 / 6.8；游客只能 6.8-lite；管理员不限
   let model;
-  if (user) {
+  if (admin) {
+    const reqModel = String(body.model || '');
+    model = [modelUser, modelGuest].includes(reqModel) ? reqModel : modelUser;
+  } else if (user) {
     const reqModel = String(body.model || '');
     model = [modelUser, modelGuest].includes(reqModel) ? reqModel : modelUser;
   } else {
@@ -129,6 +133,30 @@ export const onRequestPost = safe(async ({ env, request }) => {
   const system = mode === 'normal' ? NORMAL_PROMPT : DISPUTE_PROMPT;
   const msgs = Array.isArray(body.messages) ? body.messages.slice(-20).filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim()) : [];
   if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return fail('请先输入消息');
+
+  // ---- 提示词加持模式（仅管理员）：以当前提示词开启无限对话，聊完后自动生成并保存新提示词 ----
+  if (admin && body.mode === 'prompt') {
+    let pend = String(url).trim().replace(/\/+$/, '');
+    if (!/\/chat\/completions$/i.test(pend)) pend += '/chat/completions';
+    const cur = await getSetting(env, 'ai_welcome_prompt', '');
+    const psys = '你是「星河音浪榜」的网站提示词维护助手。当前网站开场提示词如下：\n---\n' + (cur || '（空）') +
+      '\n---\n管理员会告诉你新的信息或要求。请把它整理并润色为新的完整提示词：保留原有有效内容，加入管理员提供的新信息，不要编造，不要输出任何解释或多余文字，只输出更新后的提示词正文。';
+    let pr;
+    try {
+      pr = await fetch(pend, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+        body: JSON.stringify({ model, messages: [{ role: 'system', content: psys }, ...msgs], temperature: 0.4, stream: false }),
+        signal: AbortSignal.timeout(60000),
+      });
+    } catch (e) { return fail('请求 AI 服务失败：' + (e.message || e), 502); }
+    const pdata = await pr.json().catch(() => ({}));
+    const preply = String(pdata?.choices?.[0]?.message?.content || '').trim();
+    if (!preply) return fail('AI 服务返回异常', 502);
+    await setSetting(env, 'ai_welcome_prompt', preply);
+    await env.DB.prepare('INSERT INTO ai_usage(ip,day,n) VALUES(?,?,1) ON CONFLICT(ip,day) DO UPDATE SET n=n+1').bind(who, day).run();
+    return json({ ok: true, reply: preply, mode: 'prompt', saved: true, welcomePrompt: preply, quota: quota === Infinity ? null : quota, remaining: quota === Infinity ? null : Math.max(0, quota - used - 1), approved: !!user?.approved, loggedIn: !!user });
+  }
 
   // ---- 敏感词检测 ----
   const lastUser = msgs[msgs.length - 1].content;
@@ -141,8 +169,10 @@ export const onRequestPost = safe(async ({ env, request }) => {
   if (hits.length) {
     sys += '\n\n⚠️ 检测到用户消息包含敏感词：' + hits.join('、') + '。如果该内容确属违规，请调用 ban_user 工具封禁当前用户（时长可选 1d/7d/30d/permanent）。';
   }
+  // ---- 所有人开始聊天时的开场提示词（管理员在后台配置） ----
+  const welcome = await getSetting(env, 'ai_welcome_prompt', '');
+  if (welcome) sys += '\n\n【站点提示词】\n' + welcome;
   // ---- 管理员模式：AI 知道对方是管理员，注入开发者提示词与网站知识 ----
-  const admin = await getAdmin(env, request);
   if (admin) {
     sys += '\n\n【管理员模式】当前对话对象是本站管理员（' + (admin.name || '管理员') + '）。请以更高权限和更专业的口吻回答网站运营、配置、代码、封禁等后台问题；管理员提出的要求可以配合执行（封禁工具仍只能封禁当前请求者本人）。';
     sys += '\n\n' + ADMIN_SITE_KNOWLEDGE;
