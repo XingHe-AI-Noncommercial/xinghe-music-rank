@@ -114,8 +114,10 @@ export const onRequestPost = safe(async ({ env, request }) => {
   const minute = Math.floor(Date.now() / 60000);
   const rl = await env.DB.prepare('SELECT n FROM ai_rl WHERE key=? AND minute=?').bind(who, String(minute)).first();
   const used = rl?.n || 0;
-  const quota = admin ? Infinity : 10;
-  if (quota !== Infinity && used >= 10) return fail('每分钟最多 10 次请求，请稍后再试', 429);
+  // 限速：主管理员不限；子管理员按 rateLimit（0=不限）；普通用户每分钟 10 次
+  let quota = 10;
+  if (admin) quota = (admin.root || !admin.rateLimit) ? Infinity : admin.rateLimit;
+  if (quota !== Infinity && used >= quota) return fail('请求过于频繁，每分钟最多 ' + quota + ' 次，请稍后再试', 429);
   if (quota !== Infinity) await env.DB.prepare('INSERT INTO ai_rl(key,minute,n) VALUES(?,?,1) ON CONFLICT(key,minute) DO UPDATE SET n=n+1').bind(who, String(minute)).run();
 
   const url = await getSetting(env, 'ai_url', '');
