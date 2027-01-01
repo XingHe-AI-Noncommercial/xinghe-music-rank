@@ -133,10 +133,17 @@
         <input class="input grow" id="aiKey" type="password" placeholder="API Key（服务端保管，不会显示到前端）">
       </div>
       <div class="row" style="margin-top:6px">
-        <input class="input grow" id="aiModel" placeholder="模型名，如 deepseek-chat / gpt-4o-mini">
+        <input class="input grow" id="aiModel" placeholder="登录用户模型，如 sensenova-6.9-flash">
+        <input class="input grow" id="aiModelGuest" placeholder="游客模型，如 sensenova-6.8-flash-lite">
       </div>
       <div class="row" style="margin-top:6px">
         <textarea class="input grow" id="aiWords" rows="2" placeholder="敏感词（逗号或换行分隔，留空用内置默认词表）"></textarea>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <textarea class="input grow" id="aiDevPrompt" rows="3" placeholder="开发者提示词（仅管理员与 AI 聊天时生效，可补充网站知识/运营说明）"></textarea>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="aiLoginOnly"> 仅登录用户可用 AI 对话</label>
       </div>
       <div class="row" style="margin-top:8px">
         <button class="btn ok" id="aiSave">保存 AI 配置</button>
@@ -255,6 +262,21 @@
       <div id="banEmpty" class="empty" style="display:none">暂无封禁记录。</div>
     </div>
 
+    <div class="card" data-scope="ipban">
+      <h2>📈 IP 请求统计（AI 聊天）</h2>
+      <div class="sub">按请求次数排序。次数异常可直接封禁该 IP（IPv4 / IPv6 同封，并同步封禁关联账号）。</div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="ipStatsReload">刷新</button></div>
+      <div id="ipStatsList" style="margin-top:8px"></div>
+      <div id="ipStatsEmpty" class="empty" style="display:none">暂无请求记录。</div>
+    </div>
+
+    <div class="card" data-scope="users">
+      <h2>📨 封禁申诉</h2>
+      <div class="sub">用户在封禁页提交的申诉。</div>
+      <div id="appealList" style="margin-top:8px"></div>
+      <div id="appealEmpty" class="empty" style="display:none">暂无申诉。</div>
+    </div>
+
     <div class="card" data-scope="birthday">
       <h2>🎂 生日祝福总览</h2>
       <div class="sub">创建入口在公开页：<a href="/birthday.html">/birthday.html</a>。这里只管理与清理。</div>
@@ -287,7 +309,7 @@
     clearReject: XH.$('#clearReject'), backupBtn: XH.$('#backupBtn'),
     clearBoard: XH.$('#clearBoard'),
     bcText: XH.$('#bcText'), bcSend: XH.$('#bcSend'),
-    aiUrl: XH.$('#aiUrl'), aiKey: XH.$('#aiKey'), aiModel: XH.$('#aiModel'), aiWords: XH.$('#aiWords'), aiSave: XH.$('#aiSave'), aiTag: XH.$('#aiTag'),
+    aiUrl: XH.$('#aiUrl'), aiKey: XH.$('#aiKey'), aiModel: XH.$('#aiModel'), aiModelGuest: XH.$('#aiModelGuest'), aiWords: XH.$('#aiWords'), aiDevPrompt: XH.$('#aiDevPrompt'), aiLoginOnly: XH.$('#aiLoginOnly'), aiSave: XH.$('#aiSave'), aiTag: XH.$('#aiTag'),
     admName: XH.$('#admName'), admPass: XH.$('#admPass'), admScopes: XH.$('#admScopes'), admCreate: XH.$('#admCreate'), admList: XH.$('#admList'), admEmpty: XH.$('#admEmpty'),
     mailProvider: XH.$('#mailProvider'), mailKey: XH.$('#mailKey'), mailFrom: XH.$('#mailFrom'), mailSave: XH.$('#mailSave'), mailTag: XH.$('#mailTag'), mailTest: XH.$('#mailTest'), mailTestOut: XH.$('#mailTestOut'), netTest: XH.$('#netTest'), netTestOut: XH.$('#netTestOut'),
     mailApiBlock: XH.$('#mailApiBlock'), mailSmtpBlock: XH.$('#mailSmtpBlock'),
@@ -296,6 +318,8 @@
     annText: XH.$('#annText'), annBtn: XH.$('#annBtn'),
     banIp: XH.$('#banIp'), banTtl: XH.$('#banTtl'), banReason: XH.$('#banReason'), banBtn: XH.$('#banBtn'),
     banList: XH.$('#banList'), banEmpty: XH.$('#banEmpty'),
+    ipStatsReload: XH.$('#ipStatsReload'), ipStatsList: XH.$('#ipStatsList'), ipStatsEmpty: XH.$('#ipStatsEmpty'),
+    appealList: XH.$('#appealList'), appealEmpty: XH.$('#appealEmpty'),
     bdList: XH.$('#bdList'), bdEmpty: XH.$('#bdEmpty')
   };
   var admin = false;
@@ -385,7 +409,7 @@
   // ---- 数据加载 ----
   function loadAll() {
     if (!admin) { return; }
-    syncVote(); syncMaint(); loadAi(); loadMail(); loadUsers(); loadOverview(); loadPending(); loadLive(); loadBans(); loadBdays(); loadInfinite(); loadAdmins();
+    syncVote(); syncMaint(); loadAi(); loadMail(); loadUsers(); loadOverview(); loadPending(); loadLive(); loadBans(); loadBdays(); loadInfinite(); loadAdmins(); loadIpStats(); loadAppeals();
   }
   function loadOverview() {
     XH.api('/api/admin/overview').then(function (r) {
@@ -487,6 +511,74 @@
       }).join('');
     }).catch(function () {});
   }
+  function loadIpStats() {
+    if (!canScope('ipban')) return;
+    XH.api('/api/admin/ip-stats').then(function (r) {
+      if (!(r.ok && r.data && r.data.ok)) return;
+      var list = r.data.items || [];
+      SEL.ipStatsEmpty.style.display = list.length ? 'none' : 'block';
+      SEL.ipStatsList.innerHTML = list.map(function (it) {
+        return '<div class="list-item" style="flex-wrap:wrap">' +
+          '<div class="n"><div class="title">' + XH.esc(it.ip) + (it.banned ? ' <span class="tag" style="color:var(--bad);border-color:var(--bad)">已封禁</span>' : '') + '</div>' +
+          '<div class="meta">今日 ' + (it.today || 0) + ' 次 · 累计 ' + (it.total || 0) + ' 次' + (it.last_day ? ' · 最近 ' + XH.esc(it.last_day) : '') + '</div></div>' +
+          (it.banned ? '' : '<button class="btn bad" data-ipban="' + escAttr(it.ip) + '">封禁</button>') +
+          '</div>';
+      }).join('');
+      SEL.ipStatsList.querySelectorAll('button[data-ipban]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var reason = prompt('封禁原因（将同时封禁该 IP 关联账号）', '异常请求次数过多');
+          if (reason == null) return;
+          var ttl = prompt('封禁时长：perm 永久 / 1h / 24h / 7d / 30d', 'perm');
+          if (ttl == null) return;
+          var until = '';
+          var t = ttl.trim();
+          if (t === '1h') until = new Date(Date.now() + 3600000).toISOString();
+          else if (t === '24h') until = new Date(Date.now() + 86400000).toISOString();
+          else if (t === '7d') until = new Date(Date.now() + 7 * 86400000).toISOString();
+          else if (t === '30d') until = new Date(Date.now() + 30 * 86400000).toISOString();
+          else if (t === 'perm' || t === 'permanent' || t === '') until = '';
+          else { XH.toast('无效时长', true); return; }
+          post('/api/admin/ban', { ip: b.dataset.ipban, until: until, reason: reason.trim() }).then(function (d) {
+            if (d) { XH.toast('已封禁该 IP' + (d.bannedUsers ? '及关联账号' : '')); loadIpStats(); loadBans(); loadUsers(); }
+          });
+        });
+      });
+    }).catch(function () {});
+  }
+  function loadAppeals() {
+    if (!canScope('users')) return;
+    XH.api('/api/admin/appeals').then(function (r) {
+      if (!(r.ok && r.data && r.data.ok)) return;
+      var list = r.data.items || [];
+      SEL.appealEmpty.style.display = list.length ? 'none' : 'block';
+      SEL.appealList.innerHTML = list.map(function (a) {
+        return '<div class="list-item" style="flex-direction:column;align-items:stretch;gap:0">' +
+          '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
+            '<div class="n"><div class="title">' + XH.esc(a.contact || '未留联系方式') + ' · ' + XH.esc(a.ip || '') +
+            (a.banned ? ' <span class="tag" style="color:var(--bad);border-color:var(--bad)">该 IP 已封禁</span>' : ' <span class="tag" style="color:var(--ok);border-color:var(--ok)">该 IP 未封禁</span>') + '</div>' +
+            '<div class="meta">' + fmtDate(new Date(a.created_at).toISOString()) + (a.status === 'resolved' ? ' · 已处理' : '') + '</div></div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+              (a.status === 'resolved' ? '' : '<button class="btn ok" data-resolve="' + a.id + '">标为已处理</button>') +
+              '<button class="btn bad" data-delappeal="' + a.id + '">删除</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="sub" style="margin-top:6px;white-space:pre-wrap">' + XH.esc(a.message) + '</div>' +
+          '</div>';
+      }).join('');
+      SEL.appealList.querySelectorAll('button[data-resolve]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          post('/api/admin/appeals', { id: b.dataset.resolve, action: 'resolve' }).then(function (d) { if (d) loadAppeals(); });
+        });
+      });
+      SEL.appealList.querySelectorAll('button[data-delappeal]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (!confirm('确认删除该申诉？')) return;
+          post('/api/admin/appeals', { id: b.dataset.delappeal, action: 'delete' }).then(function (d) { if (d) loadAppeals(); });
+        });
+      });
+    }).catch(function () {});
+  }
+  if (SEL.ipStatsReload) SEL.ipStatsReload.addEventListener('click', function () { loadIpStats(); });
   function loadBdays() {
     XH.api('/api/admin/birthday').then(function (r) {
       var d = r.data || {};
@@ -526,8 +618,11 @@
       if (!(r.ok && r.data)) return;
       SEL.aiUrl.value = r.data.url || '';
       SEL.aiKey.value = r.data.key || '';
-      SEL.aiModel.value = r.data.model || '';
+      SEL.aiModel.value = r.data.modelUser || r.data.model || '';
+      SEL.aiModelGuest.value = r.data.modelGuest || '';
       SEL.aiWords.value = r.data.words || '';
+      SEL.aiDevPrompt.value = r.data.devPrompt || '';
+      SEL.aiLoginOnly.checked = !!r.data.loginOnly;
       var on = !!(r.data.url && r.data.key);
       SEL.aiTag.textContent = on ? '已配置：' + (r.data.model || '未填模型') : '未配置';
       SEL.aiTag.style.color = on ? 'var(--ok)' : 'var(--bad)';
@@ -1005,7 +1100,7 @@
     });
   });
   SEL.aiSave.addEventListener('click', function () {
-    var cfg = { url: SEL.aiUrl.value.trim(), key: SEL.aiKey.value.trim(), model: SEL.aiModel.value.trim(), words: SEL.aiWords.value.trim() };
+    var cfg = { url: SEL.aiUrl.value.trim(), key: SEL.aiKey.value.trim(), model: SEL.aiModel.value.trim(), modelUser: SEL.aiModel.value.trim(), modelGuest: SEL.aiModelGuest.value.trim(), words: SEL.aiWords.value.trim(), devPrompt: SEL.aiDevPrompt.value.trim(), loginOnly: SEL.aiLoginOnly.checked };
     post('/api/admin/ai', cfg).then(function (d) {
       if (!d) { return; }
       XH.toast('AI 配置已保存');
