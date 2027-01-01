@@ -1,12 +1,12 @@
 import { json, fail, requireAdmin, safe } from '../../_lib.js';
 
 async function _get({ env, request }) {
-  if (!(await requireAdmin(env, request))) return fail('未授权', 401);
+  if (!(await requireAdmin(env, request, 'birthday'))) return fail('未授权', 401);
   const rows = (await env.DB.prepare('SELECT id,name,message,style,colors,date,created_at FROM birthdays ORDER BY created_at DESC').all()).results || [];
   return json({ ok: true, items: rows });
 }
 async function _post({ env, request }) {
-  if (!(await requireAdmin(env, request))) return fail('未授权', 401);
+  if (!(await requireAdmin(env, request, 'birthday'))) return fail('未授权', 401);
   let body; try { body = await request.json(); } catch { return fail('无效请求'); }
   if (body.action === 'remove' && body.id) {
     await env.DB.prepare('DELETE FROM birthdays WHERE id=?').bind(body.id).run();
