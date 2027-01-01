@@ -42,6 +42,7 @@
           <span class="okmsg" id="regMsg"></span>
         </div>
         <div class="field" style="margin-top:10px"><label>邮箱验证码</label><input class="input" id="rCode" placeholder="6 位数字" inputmode="numeric" maxlength="6"></div>
+        <label style="display:flex;gap:6px;align-items:flex-start;font-size:12px;color:var(--dim);margin:10px 0"><input type="checkbox" id="rAdult" style="margin-top:2px"> 我已阅读并同意《<a href="/terms.html" target="_blank" style="color:var(--accent)">使用条约</a>》，本人已满 18 周岁</label>
         <div class="row">
           <button class="btn ok" id="regBtn">注册并登录</button>
         </div>
@@ -72,6 +73,7 @@
   function err(r) { return (r.data && r.data.error) || '请求失败'; }
 
   $('#sendCode').onclick = function(){
+    if (!$('#rAdult').checked) { XH.toast('请先勾选同意《使用条约》并确认已满 18 周岁'); return; }
     var email = $('#rEmail').value.trim(), name = $('#rName').value.trim(), pass = $('#rPass').value;
     XH.api('/api/auth/register', { json: { email: email, name: name, password: pass } }).then(function(r){
       var m = $('#regMsg');
@@ -80,8 +82,9 @@
     });
   };
   $('#regBtn').onclick = function(){
+    if (!$('#rAdult').checked) { XH.toast('请先勾选同意《使用条约》并确认已满 18 周岁'); return; }
     var email = $('#rEmail').value.trim(), name = $('#rName').value.trim(), pass = $('#rPass').value, code = $('#rCode').value.trim();
-    XH.api('/api/auth/verify', { json: { email: email, name: name, password: pass, code: code } }).then(function(r){
+    XH.api('/api/auth/verify', { json: { email: email, name: name, password: pass, code: code, adult: true } }).then(function(r){
       if (r.ok) showLogged(r.data.user); else XH.toast(err(r), true);
     });
   };
