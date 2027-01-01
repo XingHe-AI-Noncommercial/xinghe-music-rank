@@ -146,6 +146,7 @@
       <div class="row" style="margin-top:8px">
         <select class="input" id="mailProvider" style="max-width:200px">
           <option value="zoho">Zoho（邮箱）</option>
+          <option value="gmail">Gmail</option>
           <option value="qq">QQ 邮箱</option>
           <option value="163">163 邮箱</option>
           <option value="brevo">Brevo</option>
@@ -522,12 +523,12 @@
   }
   function mailProviderUI() {
     var v = SEL.mailProvider.value;
-    var isSmtp = v === 'zoho' || v === 'qq' || v === '163';
+    var isSmtp = v === 'zoho' || v === 'qq' || v === '163' || v === 'gmail';
     SEL.mailSmtpBlock.style.display = isSmtp ? '' : 'none';
     SEL.mailApiBlock.style.display = isSmtp ? 'none' : '';
-    var defHost = v === 'qq' ? 'smtp.qq.com' : (v === '163' ? 'smtp.163.com' : 'smtp.zoho.com');
+    var defHost = v === 'qq' ? 'smtp.qq.com' : (v === '163' ? 'smtp.163.com' : (v === 'gmail' ? 'smtp.gmail.com' : 'smtp.zoho.com'));
     var curHost = (SEL.smtpHost.value || '').trim();
-    if (!curHost || curHost === 'smtp.zoho.com' || curHost === 'smtp.qq.com' || curHost === 'smtp.163.com') {
+    if (!curHost || curHost === 'smtp.zoho.com' || curHost === 'smtp.qq.com' || curHost === 'smtp.163.com' || curHost === 'smtp.gmail.com') {
       SEL.smtpHost.value = defHost;
     }
     if (!SEL.smtpPort.value) SEL.smtpPort.value = '587';
