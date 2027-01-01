@@ -2,7 +2,7 @@
 import { json, fail, requireAdmin, safe } from '../../_lib.js';
 
 async function _post({ env, request }) {
-  if (!(await requireAdmin(env, request))) return fail('未授权', 401);
+  if (!(await requireAdmin(env, request, 'settings'))) return fail('未授权', 401);
   let body; try { body = await request.json(); } catch { return fail('无效请求'); }
   const content = String(body.content || '').trim();
   if (!content) return fail('内容不能为空');
