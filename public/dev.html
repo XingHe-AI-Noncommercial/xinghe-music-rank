@@ -874,9 +874,13 @@
       var d = r.data || {};
       if (r.ok && d.ok) {
         SEL.mailTestOut.textContent = (d.steps || []).join('\n') + (d.reach ? '\n✅ SMTP 连通 + 登录成功，发信没问题' : '\n⚠ ' + (d.note || ''));
-      } else {
-        var lines = (d.steps || []).concat([d.error || d.note || '失败']).join('\n');
+      } else if (r.ok) {
+        // 业务失败：有步骤就显示步骤 + 错误
+        var lines = (d.steps || []).concat([d.error || d.note || '失败（无错误信息）']).join('\n');
         SEL.mailTestOut.textContent = lines;
+      } else {
+        // HTTP 非 2xx 或非 JSON：显示状态码和原始返回，便于定位
+        SEL.mailTestOut.textContent = 'HTTP ' + r.status + '\n' + (r.data ? JSON.stringify(r.data) : '（返回不是 JSON，可能函数报错/404/未登录）');
       }
     }).catch(function () { SEL.mailTestOut.textContent = '请求失败（可能是未登录或超时）'; });
   });
