@@ -12,6 +12,7 @@ async function _get({ env, request }) {
     modelGuest: await getSetting(env, 'ai_model_guest', ''),
     words: await getSetting(env, 'ai_sensitive_words', ''),
     devPrompt: await getSetting(env, 'ai_dev_prompt', ''),
+    welcomePrompt: await getSetting(env, 'ai_welcome_prompt', ''),
     loginOnly: (await getSetting(env, 'ai_login_only', '0')) === '1',
   });
 }
@@ -25,6 +26,7 @@ async function _post({ env, request }) {
   if (body.modelGuest != null) await setSetting(env, 'ai_model_guest', String(body.modelGuest).trim());
   if (body.words != null) await setSetting(env, 'ai_sensitive_words', String(body.words).trim());
   if (body.devPrompt != null) await setSetting(env, 'ai_dev_prompt', String(body.devPrompt).trim());
+  if (body.welcomePrompt != null) await setSetting(env, 'ai_welcome_prompt', String(body.welcomePrompt).trim());
   if (body.loginOnly != null) await setSetting(env, 'ai_login_only', body.loginOnly ? '1' : '0');
   return json({ ok: true });
 }
