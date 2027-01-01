@@ -1,5 +1,5 @@
 // ---- 用户注册：校验验证码并创建账号 ----
-import { json, fail, safe } from '../../_lib.js';
+import { json, fail, safe, emailDomainAllowed } from '../../_lib.js';
 import { ensureAuthTables, hashPassword, randomToken, createSession, setUserCookie, userJSON } from '../../_auth.js';
 
 export const onRequestPost = safe(async ({ env, request }) => {
@@ -11,6 +11,7 @@ export const onRequestPost = safe(async ({ env, request }) => {
   const code = String(body.code || '').trim();
   if (body.adult !== true) return fail('请先确认已满 18 周岁并同意《使用条约》');
 
+  if (!emailDomainAllowed(email)) return fail('仅支持 @qq.com / @163.com / @gmail.com / @139.com / @outlook.com 邮箱');
   if (password.length < 6) return fail('密码至少 6 位');
   const c = await env.DB.prepare('SELECT code,expires_at FROM email_codes WHERE email=? AND purpose=?').bind(email, 'verify').first();
   if (!c) return fail('请先获取验证码');
