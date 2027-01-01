@@ -1,8 +1,27 @@
 // ---- AI 对话：纠纷处理 / 普通聊天（额度：游客25 · 登录50 · 批准∞ 每天） ----
-import { json, fail, getIP, getSetting, safe } from '../../_lib.js';
-import { ensureAuthTables, sessionUser } from '../../_auth.js';
+import { json, fail, getIP, getSetting, safe, banIP } from '../../_lib.js';
+import { ensureAuthTables, sessionUser, banUser } from '../../_auth.js';
+import { guard } from '../_guard.js';
 
 const QUOTA_GUEST = 25, QUOTA_USER = 50;
+
+const DEFAULT_SENSITIVE_WORDS = '毒品,冰毒,大麻,海洛因,枪支,弹药,炸药,爆炸物,赌博,开赌场,诈骗,色情,裸聊,嫖娼,卖淫,洗钱,木马,钓鱼网站,代开发票,办假证,刷单,黑客攻击,网络攻击,恐怖袭击,自杀教程,制作炸弹';
+
+const BAN_TOOL = {
+  type: 'function',
+  function: {
+    name: 'ban_user',
+    description: '封禁当前用户的账号。仅当用户消息明确涉及违法、违规内容（如毒品、枪支、赌博、色情、诈骗、黑客攻击、恐怖主义等）时调用。',
+    parameters: {
+      type: 'object',
+      properties: {
+        duration: { type: 'string', enum: ['1d', '7d', '30d', 'permanent'], description: '封禁时长' },
+        reason: { type: 'string', description: '违规原因（简短）' },
+      },
+      required: ['duration', 'reason'],
+    },
+  },
+};
 
 const DISPUTE_PROMPT = `你是「星河音浪榜」的纠纷调解员，专门处理本网站（B站视频投稿榜单）上的争议。
 
@@ -40,6 +59,8 @@ async function ensureTable(env) {
 }
 
 export const onRequestPost = safe(async ({ env, request }) => {
+  const g = await guard(env, request);
+  if (g) return g;
   await ensureTable(env);
   await ensureAuthTables(env);
   const ip = getIP(request);
@@ -63,6 +84,18 @@ export const onRequestPost = safe(async ({ env, request }) => {
   const msgs = Array.isArray(body.messages) ? body.messages.slice(-20).filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim()) : [];
   if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return fail('请先输入消息');
 
+  // ---- 敏感词检测 ----
+  const lastUser = msgs[msgs.length - 1].content;
+  const wordsRaw = await getSetting(env, 'ai_sensitive_words', DEFAULT_SENSITIVE_WORDS);
+  const words = String(wordsRaw || '').split(/[\n,，]/).map(s => s.trim()).filter(Boolean);
+  const hits = words.filter(w => lastUser.includes(w));
+
+  let sys = system;
+  sys += '\n\n安全规则：当用户消息明确涉及违法或违规内容（如毒品、枪支、赌博、色情、诈骗、黑客攻击、恐怖主义等），必须调用 ban_user 工具封禁当前用户；普通问题不要调用工具。';
+  if (hits.length) {
+    sys += '\n\n⚠️ 检测到用户消息包含敏感词：' + hits.join('、') + '。如果该内容确属违规，请调用 ban_user 工具封禁当前用户（时长可选 1d/7d/30d/permanent）。';
+  }
+
   // 兼容只填基础地址（如 https://token.sensenova.cn/v1/），自动补全 /chat/completions
   let endpoint = String(url).trim().replace(/\/+$/, '');
   if (!/\/chat\/completions$/i.test(endpoint)) endpoint += '/chat/completions';
@@ -72,16 +105,38 @@ export const onRequestPost = safe(async ({ env, request }) => {
     r = await fetch(endpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
-      body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, ...msgs], temperature: 0.7, stream: false }),
+      body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, ...msgs], temperature: 0.7, stream: false, tools: [BAN_TOOL], tool_choice: 'auto' }),
       signal: AbortSignal.timeout(60000),
     });
   } catch (e) {
     return fail('请求 AI 服务失败：' + (e.message || e), 502);
   }
   const data = await r.json().catch(() => ({}));
-  const reply = data?.choices?.[0]?.message?.content;
+  const msg = data?.choices?.[0]?.message || {};
+  const toolCalls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
+
+  // ---- 执行 AI 工具调用：仅能封禁「当前请求者」，时长白名单 ----
+  let bannedInfo = null;
+  for (const tc of toolCalls) {
+    if (tc?.function?.name !== 'ban_user') continue;
+    let args = {};
+    try { args = JSON.parse(tc.function.arguments || '{}'); } catch (e) { args = {}; }
+    const dur = ['1d', '7d', '30d', 'permanent'].includes(args.duration) ? args.duration : '7d';
+    const reason = String(args.reason || '违规内容').slice(0, 200);
+    const until = dur === 'permanent' ? null : new Date(Date.now() + ({ '1d': 86400000, '7d': 7 * 86400000, '30d': 30 * 86400000 }[dur])).toISOString();
+    if (user) await banUser(env, user.id, until, reason);
+    else await banIP(env, ip, until, reason);
+    bannedInfo = { until, reason, duration: dur, target: user ? 'account' : 'ip' };
+    break;
+  }
+  if (bannedInfo) {
+    const label = bannedInfo.duration === 'permanent' ? '永久' : bannedInfo.duration;
+    return json({ ok: false, banned: true, error: `您的消息违反了社区规范，已被封禁（${label}）。原因：${bannedInfo.reason}` }, 403);
+  }
+
+  const reply = msg.content;
   if (!reply) return fail('AI 服务返回异常' + (data?.error?.message ? '：' + data.error.message : ''), 502);
 
   await env.DB.prepare('INSERT INTO ai_usage(ip,day,n) VALUES(?,?,1) ON CONFLICT(ip,day) DO UPDATE SET n=n+1').bind(who, day).run();
-  return json({ ok: true, reply, mode, quota: quota === Infinity ? null : quota, remaining: quota === Infinity ? null : Math.max(0, quota - used - 1), approved: !!user?.approved, loggedIn: !!user });
+  return json({ ok: true, reply, mode, quota: quota === Infinity ? null : quota, remaining: quota === Infinity ? null : Math.max(0, quota - used - 1), approved: !!user?.approved, loggedIn: !!user, flagged: hits.length > 0 });
 });
