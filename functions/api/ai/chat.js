@@ -1,5 +1,5 @@
 // ---- AI 对话：纠纷处理 / 普通聊天（额度：游客25 · 登录50 · 批准∞ 每天） ----
-import { json, fail, getIP, getSetting, safe, banIP } from '../../_lib.js';
+import { json, fail, getIP, getSetting, safe, banIP, banIPsOfUser, recordUserIP, normalizeIP, getAdmin } from '../../_lib.js';
 import { ensureAuthTables, sessionUser, banUser } from '../../_auth.js';
 import { guard } from '../_guard.js';
 
@@ -22,6 +22,20 @@ const BAN_TOOL = {
     },
   },
 };
+
+const ADMIN_SITE_KNOWLEDGE = `【网站知识】星河音浪榜是一个每周更新的歌曲榜单网站（Cloudflare Pages + D1）。
+主要页面与功能：
+- 首页 / ：入口，含「AI 对话」按钮。
+- 榜单 /rank.html：展示本周歌曲，采用 Bili-Board 计分（时间修正 t + 播放/点赞/收藏/投币加权），支持「复制前 20 名」。
+- 投稿 /submit.html：提交 B 站视频 BV 号，审核通过后进入本周榜单。
+- 账号 /auth.html：邮箱验证码注册/登录，需年满 18 岁并同意《使用条约》。
+- AI 对话 /ai/ ：纠纷处理模式与普通聊天模式；游客 25 次/天、登录 50 次/天、批准用户不限。
+- 管理后台 /dev.html：需管理员登录，按权限范围显示各卡片（公告/设置/邮箱/AI/封禁/投票/管理员管理等）。
+- 封禁：支持账号封禁与 IP 封禁（IPv4/IPv6 同封）；被封后所有页面显示封禁页并自动注销会话。
+- 使用条约 /terms.html：用户须年满 18 岁。
+- 申诉 /appeal.html：被封用户可提交申诉，管理员在后台查看并可对照 IP 是否被封。
+- 邮件：注册验证码通过 SMTP 发送（Brevo/Zoho 等）。
+- 每周周期：每周清空一次投票分数，上周投票歌曲保留到本周、分数清零。`;
 
 const DISPUTE_PROMPT = `你是「星河音浪榜」的纠纷调解员，专门处理本网站（B站视频投稿榜单）上的争议。
 
@@ -54,6 +68,8 @@ async function ensureTable(env) {
   try {
     const row = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='ai_usage'").first();
     if (!row) await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_usage (ip TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(ip,day))').run();
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_rl (key TEXT NOT NULL, minute TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(key,minute))').run();
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS ip_requests (ip TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(ip,day))').run();
   } catch (e) { /* 已存在 */ }
   ensured = true;
 }
@@ -63,22 +79,52 @@ export const onRequestPost = safe(async ({ env, request }) => {
   if (g) return g;
   await ensureTable(env);
   await ensureAuthTables(env);
+
+  // ---- 防反代 / 防跨站盗用：只接受本站页面发起的请求 ----
+  const origin = request.headers.get('origin');
+  const ref = request.headers.get('referer');
+  let reqHost = '';
+  try { reqHost = new URL(request.url).host; } catch (e) { reqHost = ''; }
+  function hostOf(u) { try { return new URL(u).host; } catch (e) { return ''; } }
+  if (!origin && !ref) return fail('请求来源不明，已拒绝', 403);
+  if (origin && hostOf(origin) !== reqHost) return fail('禁止跨站调用', 403);
+  if (!origin && hostOf(ref) !== reqHost) return fail('禁止跨站调用', 403);
+
   const ip = getIP(request);
   const day = new Date().toISOString().slice(0, 10);
+  // 记录每个 IP 的请求次数（管理员据此发现异常）
+  await env.DB.prepare('INSERT INTO ip_requests(ip,day,n) VALUES(?,?,1) ON CONFLICT(ip,day) DO UPDATE SET n=n+1').bind(normalizeIP(ip), day).run();
 
   // 身份与额度：批准∞ > 登录50 > 游客25
   const user = await sessionUser(env, request);
+  if (user) { try { await recordUserIP(env, user.id, ip); } catch (e) { /* 记录失败不阻塞 */ } }
+  if ((await getSetting(env, 'ai_login_only', '0')) === '1' && !user) return fail('请先登录后再使用 AI 对话', 401);
   const who = user ? 'u:' + user.id : ip;
   const quota = user ? (user.approved ? Infinity : QUOTA_USER) : QUOTA_GUEST;
   const used = (await env.DB.prepare('SELECT n FROM ai_usage WHERE ip=? AND day=?').bind(who, day).first())?.n || 0;
   if (quota !== Infinity && used >= quota) return fail(`今天的 ${quota} 次已用完，明天再来`, 429);
 
+  // 每分钟限速（防脚本刷 / 反代放大）
+  const minute = Math.floor(Date.now() / 60000);
+  const rl = await env.DB.prepare('SELECT n FROM ai_rl WHERE key=? AND minute=?').bind(who, String(minute)).first();
+  if (rl && rl.n >= 8) return fail('请求过于频繁，请稍后再试', 429);
+  await env.DB.prepare('INSERT INTO ai_rl(key,minute,n) VALUES(?,?,1) ON CONFLICT(key,minute) DO UPDATE SET n=n+1').bind(who, String(minute)).run();
+
   const url = await getSetting(env, 'ai_url', '');
   const key = await getSetting(env, 'ai_key', '');
-  const model = await getSetting(env, 'ai_model', '');
+  const modelUser = (await getSetting(env, 'ai_model_user', '')) || 'sensenova-6.9-flash';
+  const modelGuest = (await getSetting(env, 'ai_model_guest', '')) || 'sensenova-6.8-flash-lite';
   if (!url || !key) return fail('AI 还未配置，请联系站长', 503);
 
   const body = await request.json().catch(() => ({}));
+  // 模型选择：登录用户可选 6.9 / 6.8；游客只能 6.8-lite
+  let model;
+  if (user) {
+    const reqModel = String(body.model || '');
+    model = [modelUser, modelGuest].includes(reqModel) ? reqModel : modelUser;
+  } else {
+    model = modelGuest;
+  }
   const mode = body.mode === 'normal' ? 'normal' : 'dispute';
   const system = mode === 'normal' ? NORMAL_PROMPT : DISPUTE_PROMPT;
   const msgs = Array.isArray(body.messages) ? body.messages.slice(-20).filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim()) : [];
@@ -94,6 +140,14 @@ export const onRequestPost = safe(async ({ env, request }) => {
   sys += '\n\n安全规则：当用户消息明确涉及违法或违规内容（如毒品、枪支、赌博、色情、诈骗、黑客攻击、恐怖主义等），必须调用 ban_user 工具封禁当前用户；普通问题不要调用工具。';
   if (hits.length) {
     sys += '\n\n⚠️ 检测到用户消息包含敏感词：' + hits.join('、') + '。如果该内容确属违规，请调用 ban_user 工具封禁当前用户（时长可选 1d/7d/30d/permanent）。';
+  }
+  // ---- 管理员模式：AI 知道对方是管理员，注入开发者提示词与网站知识 ----
+  const admin = await getAdmin(env, request);
+  if (admin) {
+    sys += '\n\n【管理员模式】当前对话对象是本站管理员（' + (admin.name || '管理员') + '）。请以更高权限和更专业的口吻回答网站运营、配置、代码、封禁等后台问题；管理员提出的要求可以配合执行（封禁工具仍只能封禁当前请求者本人）。';
+    sys += '\n\n' + ADMIN_SITE_KNOWLEDGE;
+    const dev = await getSetting(env, 'ai_dev_prompt', '');
+    if (dev) sys += '\n\n【开发者提示词】\n' + dev;
   }
 
   // 兼容只填基础地址（如 https://token.sensenova.cn/v1/），自动补全 /chat/completions
@@ -124,8 +178,11 @@ export const onRequestPost = safe(async ({ env, request }) => {
     const dur = ['1d', '7d', '30d', 'permanent'].includes(args.duration) ? args.duration : '7d';
     const reason = String(args.reason || '违规内容').slice(0, 200);
     const until = dur === 'permanent' ? null : new Date(Date.now() + ({ '1d': 86400000, '7d': 7 * 86400000, '30d': 30 * 86400000 }[dur])).toISOString();
-    if (user) await banUser(env, user.id, until, reason);
-    else await banIP(env, ip, until, reason);
+    if (user) {
+      await banUser(env, user.id, until, reason);
+      await banIPsOfUser(env, user.id, until, reason);
+      await banIP(env, ip, until, reason);
+    } else await banIP(env, ip, until, reason);
     bannedInfo = { until, reason, duration: dur, target: user ? 'account' : 'ip' };
     break;
   }
