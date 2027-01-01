@@ -2,7 +2,7 @@
 import { json, fail, requireAdmin, getSetting, safe } from '../../_lib.js';
 
 export const onRequestGet = safe(async ({ env, request }) => {
-  if (!(await requireAdmin(env, request))) return fail('未授权', 401);
+  if (!(await requireAdmin(env, request, 'mail'))) return fail('未授权', 401);
   const provider = await getSetting(env, 'mail_provider', 'brevo');
   const from = await getSetting(env, 'mail_from', 'xinghe-ai@xinghe.xyz.ci');
   const isSmtp = provider === 'zoho' || provider === 'qq' || provider === '163' || provider === 'gmail';
