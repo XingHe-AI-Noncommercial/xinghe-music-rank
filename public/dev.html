@@ -265,7 +265,7 @@
     <div class="card" data-scope="ipban">
       <h2>📈 IP 请求统计（AI 聊天）</h2>
       <div class="sub">按请求次数排序。次数异常可直接封禁该 IP（IPv4 / IPv6 同封，并同步封禁关联账号）。</div>
-      <div class="row" style="margin-top:8px"><button class="btn" id="ipStatsReload">刷新</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="ipStatsReload">刷新</button><button class="btn bad" id="banSelfBtn" style="display:none">解除我当前 IP 的封禁</button></div>
       <div id="ipStatsList" style="margin-top:8px"></div>
       <div id="ipStatsEmpty" class="empty" style="display:none">暂无请求记录。</div>
     </div>
@@ -318,7 +318,7 @@
     annText: XH.$('#annText'), annBtn: XH.$('#annBtn'),
     banIp: XH.$('#banIp'), banTtl: XH.$('#banTtl'), banReason: XH.$('#banReason'), banBtn: XH.$('#banBtn'),
     banList: XH.$('#banList'), banEmpty: XH.$('#banEmpty'),
-    ipStatsReload: XH.$('#ipStatsReload'), ipStatsList: XH.$('#ipStatsList'), ipStatsEmpty: XH.$('#ipStatsEmpty'),
+    ipStatsReload: XH.$('#ipStatsReload'), ipStatsList: XH.$('#ipStatsList'), ipStatsEmpty: XH.$('#ipStatsEmpty'), banSelfBtn: XH.$('#banSelfBtn'),
     appealList: XH.$('#appealList'), appealEmpty: XH.$('#appealEmpty'),
     bdList: XH.$('#bdList'), bdEmpty: XH.$('#bdEmpty')
   };
@@ -500,6 +500,8 @@
       var d = r.data || {};
       if (!(r.ok && d.ok)) { return; }
       store.bans = d.items || d.bans || [];
+      var selfBanned = store.bans.some(function (b) { return d.myIp && b.ip === d.myIp; });
+      if (SEL.banSelfBtn) SEL.banSelfBtn.style.display = selfBanned ? '' : 'none';
       SEL.banEmpty.style.display = store.bans.length ? 'none' : 'block';
       SEL.banList.innerHTML = store.bans.map(function (b) {
         var until = b.until ? fmtDate(b.until) : '永久';
@@ -579,6 +581,13 @@
     }).catch(function () {});
   }
   if (SEL.ipStatsReload) SEL.ipStatsReload.addEventListener('click', function () { loadIpStats(); });
+  if (SEL.banSelfBtn) SEL.banSelfBtn.addEventListener('click', function () {
+    XH.api('/api/admin/ban').then(function (r) {
+      if (!(r.ok && r.data && r.data.myIp)) return;
+      if (!confirm('确认解除当前 IP ' + r.data.myIp + ' 的封禁？')) return;
+      post('/api/admin/ban', { ip: r.data.myIp, action: 'unban' }).then(function (d) { if (d) { XH.toast('已解封当前 IP'); loadBans(); loadIpStats(); loadUsers(); } });
+    });
+  });
   function loadBdays() {
     XH.api('/api/admin/birthday').then(function (r) {
       var d = r.data || {};
