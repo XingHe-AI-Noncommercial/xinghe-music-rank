@@ -5,14 +5,16 @@ export const onRequestGet = safe(async ({ env, request }) => {
   if (!(await requireAdmin(env, request))) return fail('未授权', 401);
   const provider = await getSetting(env, 'mail_provider', 'brevo');
   const from = await getSetting(env, 'mail_from', 'xinghe-ai@xinghe.xyz.ci');
-  const host = await getSetting(env, 'mail_smtp_host', 'smtp.zoho.com');
+  const isSmtp = provider === 'zoho' || provider === 'qq' || provider === '163';
+  const defHost = provider === 'qq' ? 'smtp.qq.com' : (provider === '163' ? 'smtp.163.com' : 'smtp.zoho.com');
+  const host = await getSetting(env, 'mail_smtp_host', defHost);
   const port = parseInt(await getSetting(env, 'mail_smtp_port', '587'), 10) || 587;
   const user = await getSetting(env, 'mail_smtp_user', '');
   const pass = await getSetting(env, 'mail_smtp_pass', '');
   const steps = [];
   const base = { provider, host, port, user, from, steps };
-  if (provider !== 'zoho') return json({ ok: true, ...base, note: '当前服务商非 Zoho，请先在邮箱设置选 Zoho 并保存' });
-  if (!user || !pass) return json({ ok: false, ...base, note: '未配置 smtp_user/smtp_pass（应用专用密码）' });
+  if (!isSmtp) return json({ ok: true, ...base, note: '当前服务商非 SMTP（Zoho/QQ/163），请先在邮箱设置选好并保存' });
+  if (!user || !pass) return json({ ok: false, ...base, note: '未配置 smtp_user/smtp_pass（邮箱/授权码或应用专用密码）' });
   let sock;
   try {
     const { connect } = await import('cloudflare:sockets');
