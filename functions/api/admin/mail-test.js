@@ -13,7 +13,31 @@ export const onRequestGet = safe(async ({ env, request }) => {
   const pass = await getSetting(env, 'mail_smtp_pass', '');
   const steps = [];
   const base = { provider, host, port, user, from, steps };
-  if (!isSmtp) return json({ ok: true, ...base, note: '当前服务商非 SMTP（Zoho/QQ/163），请先在邮箱设置选好并保存' });
+  if (!isSmtp) {
+    // API 型服务商（brevo / sendgrid / resend）：校验 API Key 是否有效
+    const key = await getSetting(env, 'mail_api_key', '');
+    if (!key) return json({ ok: false, ...base, note: '未配置 API Key（请先在邮箱设置里填写并保存）' });
+    const urls = {
+      brevo: 'https://api.brevo.com/v3/account',
+      sendgrid: 'https://api.sendgrid.com/v3/user/account',
+      resend: 'https://api.resend.com/domains',
+    };
+    const url = urls[provider];
+    if (!url) return json({ ok: false, ...base, note: '未知服务商：' + provider });
+    let r;
+    try {
+      r = await fetch(url, {
+        headers: provider === 'brevo' ? { 'api-key': key } : { authorization: 'Bearer ' + key },
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch (e) {
+      return json({ ok: false, ...base, reach: false, error: '请求失败：' + (e.message || String(e)) });
+    }
+    const text = await r.text().catch(() => '');
+    steps.push('API 校验 ' + provider + ' → HTTP ' + r.status + ' ' + text.slice(0, 160));
+    if (!r.ok) return json({ ok: false, ...base, reach: false, error: 'API Key 无效或被拒（HTTP ' + r.status + '）：' + text.slice(0, 160) });
+    return json({ ok: true, ...base, reach: true, auth: true, note: 'API Key 有效（' + provider + '）' });
+  }
   if (!user || !pass) return json({ ok: false, ...base, note: '未配置 smtp_user/smtp_pass（邮箱/授权码或应用专用密码）' });
   let sock;
   try {
