@@ -36,6 +36,8 @@ export async function banUser(env, userId, until, reason) {
   const untilVal = until ? String(until) : null;
   await env.DB.prepare('INSERT INTO user_bans(user_id,until,reason,created_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET until=excluded.until, reason=excluded.reason, created_at=excluded.created_at')
     .bind(userId, untilVal, String(reason || ''), Date.now()).run();
+  // 封号后立即注销该账号所有登录会话
+  await env.DB.prepare('DELETE FROM sessions WHERE user_id=?').bind(userId).run();
 }
 export async function unbanUser(env, userId) {
   await env.DB.prepare('DELETE FROM user_bans WHERE user_id=?').bind(userId).run();
