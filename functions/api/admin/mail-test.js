@@ -5,8 +5,8 @@ export const onRequestGet = safe(async ({ env, request }) => {
   if (!(await requireAdmin(env, request))) return fail('未授权', 401);
   const provider = await getSetting(env, 'mail_provider', 'brevo');
   const from = await getSetting(env, 'mail_from', 'xinghe-ai@xinghe.xyz.ci');
-  const isSmtp = provider === 'zoho' || provider === 'qq' || provider === '163';
-  const defHost = provider === 'qq' ? 'smtp.qq.com' : (provider === '163' ? 'smtp.163.com' : 'smtp.zoho.com');
+  const isSmtp = provider === 'zoho' || provider === 'qq' || provider === '163' || provider === 'gmail';
+  const defHost = provider === 'qq' ? 'smtp.qq.com' : (provider === '163' ? 'smtp.163.com' : (provider === 'gmail' ? 'smtp.gmail.com' : 'smtp.zoho.com'));
   const host = await getSetting(env, 'mail_smtp_host', defHost);
   const port = parseInt(await getSetting(env, 'mail_smtp_port', '587'), 10) || 587;
   const user = await getSetting(env, 'mail_smtp_user', '');
