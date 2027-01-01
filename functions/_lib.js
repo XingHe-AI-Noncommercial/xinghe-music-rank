@@ -130,21 +130,87 @@ export async function login(env, password) {
   const ok = password === (await getSetting(env, '__admin_password', ''));
   return ok;
 }
-export async function issueSession(env, request) {
+export async function issueSession(env, request, adminId) {
   const secret = (await getSetting(env, '__session_secret', '')) || 'xinghe-secret';
-  const payload = JSON.stringify({ i: getIP(request), e: Date.now() + 86400000 * 7 });
+  const payload = JSON.stringify({ i: getIP(request), e: Date.now() + 86400000 * 7, a: adminId || 'root' });
   const token = await sign(payload, secret);
   return token;
 }
-export async function requireAdmin(env, request) {
+
+// ---- 管理员权限范围（类似 GitHub 令牌，可自选） ----
+export const ADMIN_SCOPES = [
+  { key: 'overview', label: '总览' },
+  { key: 'tracks', label: '投稿/歌曲管理' },
+  { key: 'users', label: '用户管理（批准/封禁/解封）' },
+  { key: 'ipban', label: 'IP 封禁' },
+  { key: 'settings', label: '站点设置（公告/广播/维护/无限投票）' },
+  { key: 'mail', label: '邮箱设置与测试' },
+  { key: 'ai', label: 'AI 配置' },
+  { key: 'net', label: '网络测试' },
+  { key: 'backup', label: '备份' },
+  { key: 'birthday', label: '生日祝福' },
+  { key: 'vote', label: '投票管理/测试' },
+  { key: 'bv', label: 'BV 工具' },
+  { key: 'admins', label: '管理员管理' },
+];
+const ADMIN_SCOPE_KEYS = ADMIN_SCOPES.map(s => s.key);
+
+let adminsEnsured = false;
+export async function ensureAdminTable(env) {
+  if (adminsEnsured) return;
+  try {
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS admins (id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, pass_hash TEXT NOT NULL, salt TEXT NOT NULL, scopes TEXT NOT NULL DEFAULT '[]', disabled INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)").run();
+  } catch (e) { /* 已存在 */ }
+  adminsEnsured = true;
+}
+async function sha256hex(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+export async function hashAdminPassword(password, salt) { return sha256hex(salt + '::' + password); }
+export function randomToken() { return crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, ''); }
+
+// 返回当前管理员信息；未登录/已停用/会话无效 → null
+export async function getAdmin(env, request) {
   const cookie = request.headers.get('cookie') || '';
   const m = cookie.match(/(?:^|;\s*)xh_session=([^;]+)/);
-  if (!m) return false;
+  if (!m) return null;
   const secret = (await getSetting(env, '__session_secret', '')) || 'xinghe-secret';
   const p = await verify(decodeURIComponent(m[1]), secret);
-  if (!p || p.e < Date.now()) return false;
-  const ok = await login(env, (await getSetting(env, '__admin_password', '')));
-  return p.i === getIP(request) && ok;
+  if (!p || p.e < Date.now()) return null;
+  if (p.i !== getIP(request)) return null;
+  const aid = p.a || 'root';
+  if (aid === 'root') {
+    const ok = await login(env, (await getSetting(env, '__admin_password', '')));
+    if (!ok) return null;
+    return { id: 'root', name: '主管理员', scopes: ['*'], root: true };
+  }
+  await ensureAdminTable(env);
+  const a = await env.DB.prepare('SELECT id, name, scopes, disabled FROM admins WHERE id=?').bind(aid).first();
+  if (!a || a.disabled) return null;
+  let scopes = [];
+  try { scopes = JSON.parse(a.scopes || '[]'); } catch (e) { scopes = []; }
+  return { id: a.id, name: a.name, scopes, root: false };
+}
+
+export async function requireAdmin(env, request, scope) {
+  const a = await getAdmin(env, request);
+  if (!a) return false;
+  if (!scope) return true;
+  return a.scopes.includes('*') || a.scopes.includes(scope);
+}
+export function isValidScope(s) { return ADMIN_SCOPE_KEYS.includes(s); }
+
+// 封禁一个 IP（与 admin/ban.js 同一张表与更新逻辑）
+export async function banIP(env, ip, until, reason) {
+  const untilVal = until ? String(until) : null;
+  const now = new Date().toISOString();
+  const existing = await env.DB.prepare('SELECT id FROM ip_bans WHERE ip=? ORDER BY id DESC LIMIT 1').bind(ip).first();
+  if (existing) {
+    await env.DB.prepare('UPDATE ip_bans SET until=?, reason=?, created_at=? WHERE id=?').bind(untilVal, String(reason || ''), now, existing.id).run();
+  } else {
+    await env.DB.prepare('INSERT INTO ip_bans(ip,until,reason,created_at) VALUES(?,?,?,?)').bind(ip, untilVal, String(reason || ''), now).run();
+  }
 }
 
 // ---- B站 元数据 ----
