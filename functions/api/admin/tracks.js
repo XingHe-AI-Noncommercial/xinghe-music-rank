@@ -2,7 +2,7 @@
 import { json, fail, requireAdmin, UNIT, biliScore, safe, periodStart } from '../../_lib.js';
 
 async function _get({ env, request }) {
-  if (!(await requireAdmin(env, request))) return fail('未授权', 401);
+  if (!(await requireAdmin(env, request, 'tracks'))) return fail('未授权', 401);
   const url = new URL(request.url);
   const status = (url.searchParams.get('status') || '').trim();
   let rows;
@@ -40,7 +40,7 @@ async function _rejectOne(env, id, reason) {
 }
 
 async function _post({ env, request }) {
-  if (!(await requireAdmin(env, request))) return fail('未授权', 401);
+  if (!(await requireAdmin(env, request, 'tracks'))) return fail('未授权', 401);
   let body; try { body = await request.json(); } catch { return fail('无效请求'); }
   const action = body.action;
   if (action === 'approve' || action === 'reject' || action === 'delete') {
