@@ -1,11 +1,11 @@
 // ---- 管理员：IP 封禁管理（IPv4 / IPv6 一起封，并同步封禁关联账号） ----
-import { json, fail, requireAdmin, safe, banIP, normalizeIP, usersOfIP } from '../../_lib.js';
+import { json, fail, requireAdmin, safe, banIP, normalizeIP, usersOfIP, getIP } from '../../_lib.js';
 import { banUser, unbanUser } from '../../_auth.js';
 
 async function _get({ env, request }) {
   if (!(await requireAdmin(env, request, 'ipban'))) return fail('未授权', 401);
   const rows = (await env.DB.prepare('SELECT id, ip, until, reason, created_at FROM ip_bans ORDER BY id DESC').all()).results || [];
-  return json({ ok: true, items: rows });
+  return json({ ok: true, items: rows, myIp: normalizeIP(getIP(request)) });
 }
 
 async function _post({ env, request }) {
