@@ -10,6 +10,13 @@ export function fail(msg, status = 400) {
   return json({ ok: false, error: msg }, status);
 }
 
+export const ALLOWED_EMAIL_DOMAINS = ['qq.com', '163.com', 'gmail.com', '139.com', 'outlook.com'];
+export function emailDomainAllowed(email) {
+  const e = String(email || '').trim().toLowerCase();
+  const at = e.lastIndexOf('@');
+  if (at < 0) return false;
+  return ALLOWED_EMAIL_DOMAINS.includes(e.slice(at + 1));
+}
 export function getIP(request) {
   const h = request.headers || {};
   return (h.get && (h.get('cf-connecting-ip') || h.get('x-forwarded-for') || '').split(',')[0].trim()) || '0.0.0.0';
