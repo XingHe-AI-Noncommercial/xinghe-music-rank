@@ -10,6 +10,7 @@ export const onRequestGet = safe(async ({ env, request }) => {
     { name: 'Zoho', url: 'https://www.zoho.com' },
     { name: 'Resend', url: 'https://api.resend.com' },
     { name: 'ipify(出站IP)', url: 'https://api.ipify.org?format=json' },
+    { name: 'SenseNova AI', url: 'https://token.sensenova.cn/v1/models', anyOk: true },
   ];
   const results = [];
   for (const t of targets) {
@@ -19,7 +20,8 @@ export const onRequestGet = safe(async ({ env, request }) => {
       const ms = Date.now() - t0;
       let body = '';
       if (t.name === 'ipify(出站IP)') body = await r.text().catch(() => '');
-      results.push({ name: t.name, url: t.url, ok: r.ok, status: r.status, ms, body: body.slice(0, 120) });
+      const ok = t.anyOk ? (r.status > 0) : r.ok;
+      results.push({ name: t.name, url: t.url, ok, status: r.status, ms, body: body.slice(0, 120) });
     } catch (e) {
       results.push({ name: t.name, url: t.url, ok: false, error: (e.message || String(e)).slice(0, 120), ms: Date.now() - t0 });
     }
