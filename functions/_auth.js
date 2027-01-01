@@ -100,11 +100,11 @@ async function sendSMTP({ host, port, user, pass, from, to, subject, html }) {
 export async function sendMail(env, to, subject, html) {
   const provider = (await getSetting(env, 'mail_provider', 'brevo')) || 'brevo';
   const from = await getSetting(env, 'mail_from', 'xinghe-ai@xinghe.xyz.ci');
-  if (provider === 'zoho' || provider === 'qq' || provider === '163') {
+  if (provider === 'zoho' || provider === 'qq' || provider === '163' || provider === 'gmail') {
     const user = await getSetting(env, 'mail_smtp_user', '');
     const pass = await getSetting(env, 'mail_smtp_pass', '');
     if (!user || !pass) return { ok: false, error: '未配置 SMTP 账号（邮箱/授权码或应用专用密码）' };
-    const defHost = provider === 'qq' ? 'smtp.qq.com' : (provider === '163' ? 'smtp.163.com' : 'smtp.zoho.com');
+    const defHost = provider === 'qq' ? 'smtp.qq.com' : (provider === '163' ? 'smtp.163.com' : (provider === 'gmail' ? 'smtp.gmail.com' : 'smtp.zoho.com'));
     const host = await getSetting(env, 'mail_smtp_host', defHost);
     const port = parseInt(await getSetting(env, 'mail_smtp_port', '587'), 10) || 587;
     return sendSMTP({ host, port, user, pass, from, to, subject, html });
