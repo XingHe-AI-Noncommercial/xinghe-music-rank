@@ -30,6 +30,7 @@
   <div class="modes">
     <button class="btn mode-on" id="mDispute">⚖️ 纠纷处理</button>
     <button class="btn" id="mNormal">💬 普通聊天</button>
+    <button class="btn" id="mClear">🧹 清除上下文</button>
   </div>
   <div class="quota" id="quota">正在获取额度…</div>
   <div class="msgs" id="msgs"></div>
@@ -77,6 +78,16 @@
   }
   mDispute.onclick = function(){ setMode('dispute'); };
   mNormal.onclick = function(){ setMode('normal'); };
+  var mClear = $('#mClear');
+  mClear.onclick = function(){
+    if (state.busy) return;
+    if (!state.messages.length) { XH.toast('当前没有对话记录'); return; }
+    if (!confirm('确定清除当前对话上下文吗？清除后不可恢复。')) return;
+    state.messages = [];
+    save();
+    renderAll();
+    XH.toast('已清除上下文');
+  };
 
   function autoHeight(){ txt.style.height = 'auto'; txt.style.height = Math.min(txt.scrollHeight, 130) + 'px'; }
   txt.addEventListener('input', autoHeight);
@@ -106,6 +117,7 @@
         quotaEl.textContent = quotaText();
       } else {
         addMsg('ai', (r.data && r.data.error) || '请求失败');
+        if (r.data && r.data.banned) setTimeout(function(){ location.href = '/banned.html'; }, 1500);
       }
       save();
     }).catch(function(){
