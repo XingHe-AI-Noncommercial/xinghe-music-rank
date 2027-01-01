@@ -2,7 +2,7 @@
 import { json, fail, requireAdmin, safe } from '../../_lib.js';
 
 export const onRequestGet = safe(async ({ env, request }) => {
-  if (!(await requireAdmin(env, request))) return fail('未授权', 401);
+  if (!(await requireAdmin(env, request, 'net'))) return fail('未授权', 401);
   const targets = [
     { name: 'GitHub API', url: 'https://api.github.com' },
     { name: 'Google', url: 'https://www.google.com' },
