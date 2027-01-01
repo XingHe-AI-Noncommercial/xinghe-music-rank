@@ -7,8 +7,12 @@
   <div class="hero" style="max-width:560px">
     <div class="star">🚫</div>
     <h1>您已被封禁</h1>
-    <p id="reason">由于违反社区规范，您已被暂时封禁</p>
+    <p id="reason">您好，您的账号因为违反我们的使用条约已被封禁。</p>
+    <p id="tips">如果有问题的话请点击下方按钮进行申诉，我们大概率会在 24 小时内解决问题。</p>
     <div class="badge" id="left" style="margin-top:12px;display:inline-block">剩余时间：获取中…</div>
+    <div class="row" style="margin-top:16px;justify-content:center">
+      <a class="btn ok" href="/appeal.html">📮 我要申诉</a>
+    </div>
   </div>
 </div>
 <script>
@@ -25,9 +29,8 @@
     fetch('/api/ban/check').then(function (r) { return r.json(); }).then(function (j) {
       var d = (j && j.data) ? j.data : j;
       if (!d) { el.textContent = '剩余时间：未知'; return; }
-      if (reasonEl) {
-        var type = d.type === 'account' ? '账号' : (d.type === 'ip' ? 'IP' : '');
-        reasonEl.textContent = (type ? '您的' + type + '已被封禁' : '您已被封禁') + (d.reason ? '：' + d.reason : '');
+      if (reasonEl && d.reason) {
+        reasonEl.textContent = '您好，您的账号因为违反我们的使用条约已被封禁，原因：' + d.reason;
       }
       if (d.until) {
         var t = new Date(d.until).getTime();
