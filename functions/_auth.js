@@ -85,7 +85,8 @@ async function sendSMTP({ host, port, user, pass, from, to, subject, html }) {
     await cmd('DATA', 354);
     const msg = 'From: ' + from + '\r\nTo: ' + to + '\r\nSubject: ' + String(subject).replace(/\r?\n/g, ' ') + '\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n' + html + '\r\n.\r\n';
     await writer.write(enc.encode(msg));
-    await readResp(); // 250 邮件已接受
+    const done = await readResp(); // 250 邮件已接受
+    if (done.code !== 250) throw new Error('SMTP ' + done.code + '：' + done.line);
     await cmd('QUIT', 221);
     return { ok: true };
   } catch (e) {
