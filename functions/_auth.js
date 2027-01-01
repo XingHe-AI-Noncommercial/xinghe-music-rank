@@ -13,8 +13,32 @@ export async function ensureAuthTables(env) {
     } else {
       try { await env.DB.prepare('ALTER TABLE users ADD COLUMN approved INTEGER NOT NULL DEFAULT 0').run(); } catch (e) { /* 列已存在 */ }
     }
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS user_bans (user_id TEXT PRIMARY KEY, until TEXT, reason TEXT, created_at INTEGER NOT NULL DEFAULT 0)').run();
   } catch (e) { /* 已存在 */ }
   ensured = true;
+}
+
+// ---- 账号封禁（永久 until=null；临时 until=ISO 时间） ----
+export async function getUserBan(env, userId) {
+  if (!userId) return null;
+  try {
+    return await env.DB.prepare('SELECT user_id, until, reason, created_at FROM user_bans WHERE user_id=?').bind(userId).first();
+  } catch (e) { return null; }
+}
+export async function isUserBanned(env, userId) {
+  const b = await getUserBan(env, userId);
+  if (!b) return false;
+  if (!b.until) return true;
+  return new Date(b.until).getTime() > Date.now();
+}
+export async function banUser(env, userId, until, reason) {
+  await ensureAuthTables(env);
+  const untilVal = until ? String(until) : null;
+  await env.DB.prepare('INSERT INTO user_bans(user_id,until,reason,created_at) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET until=excluded.until, reason=excluded.reason, created_at=excluded.created_at')
+    .bind(userId, untilVal, String(reason || ''), Date.now()).run();
+}
+export async function unbanUser(env, userId) {
+  await env.DB.prepare('DELETE FROM user_bans WHERE user_id=?').bind(userId).run();
 }
 
 async function sha256(s) {
