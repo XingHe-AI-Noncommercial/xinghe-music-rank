@@ -9,6 +9,7 @@ export const onRequestPost = safe(async ({ env, request }) => {
   const name = String(body.name || '').trim().slice(0, 20) || email.split('@')[0];
   const password = String(body.password || '');
   const code = String(body.code || '').trim();
+  if (body.adult !== true) return fail('请先确认已满 18 周岁并同意《使用条约》');
 
   if (password.length < 6) return fail('密码至少 6 位');
   const c = await env.DB.prepare('SELECT code,expires_at FROM email_codes WHERE email=? AND purpose=?').bind(email, 'verify').first();
