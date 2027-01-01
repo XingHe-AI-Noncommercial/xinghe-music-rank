@@ -146,6 +146,8 @@
       <div class="row" style="margin-top:8px">
         <select class="input" id="mailProvider" style="max-width:200px">
           <option value="zoho">Zoho（邮箱）</option>
+          <option value="qq">QQ 邮箱</option>
+          <option value="163">163 邮箱</option>
           <option value="brevo">Brevo</option>
           <option value="sendgrid">SendGrid</option>
           <option value="resend">Resend</option>
@@ -519,9 +521,16 @@
     }).catch(function () {});
   }
   function mailProviderUI() {
-    var isZoho = SEL.mailProvider.value === 'zoho';
-    SEL.mailSmtpBlock.style.display = isZoho ? '' : 'none';
-    SEL.mailApiBlock.style.display = isZoho ? 'none' : '';
+    var v = SEL.mailProvider.value;
+    var isSmtp = v === 'zoho' || v === 'qq' || v === '163';
+    SEL.mailSmtpBlock.style.display = isSmtp ? '' : 'none';
+    SEL.mailApiBlock.style.display = isSmtp ? 'none' : '';
+    var defHost = v === 'qq' ? 'smtp.qq.com' : (v === '163' ? 'smtp.163.com' : 'smtp.zoho.com');
+    var curHost = (SEL.smtpHost.value || '').trim();
+    if (!curHost || curHost === 'smtp.zoho.com' || curHost === 'smtp.qq.com' || curHost === 'smtp.163.com') {
+      SEL.smtpHost.value = defHost;
+    }
+    if (!SEL.smtpPort.value) SEL.smtpPort.value = '587';
   }
   SEL.mailProvider.addEventListener('change', mailProviderUI);
   function loadUsers() {
