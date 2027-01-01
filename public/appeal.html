@@ -1,0 +1,44 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e0e12"><title>封禁申诉 · 星河音浪榜</title>
+<link rel="stylesheet" href="/assets/style.css">
+</head><body>
+<div class="topbar">
+  <a class="logo" href="/">✦ <b>星河音浪榜</b></a>
+  <span class="badge">封禁申诉</span>
+</div>
+<div class="wrap" style="max-width:560px">
+  <div class="card">
+    <h2>📮 封禁申诉</h2>
+    <div class="sub">如果您的账号或 IP 被封禁，请填写以下内容。我们大概率会在 24 小时内处理。</div>
+    <div class="row" style="margin-top:10px">
+      <input class="input grow" id="contact" placeholder="联系方式（邮箱 / QQ，选填）" autocomplete="off">
+    </div>
+    <div class="row" style="margin-top:8px">
+      <textarea class="input grow" id="message" rows="5" maxlength="2000" placeholder="请说明申诉理由…"></textarea>
+    </div>
+    <button class="btn ok block" id="send" style="margin-top:10px">提交申诉</button>
+    <div class="hint" id="out" style="margin-top:8px"></div>
+  </div>
+</div>
+<div class="footer">星河音浪榜 · 封禁申诉</div>
+<script>
+(function () {
+  var out = document.getElementById('out'), btn = document.getElementById('send');
+  btn.onclick = function () {
+    var msg = document.getElementById('message').value.trim();
+    var contact = document.getElementById('contact').value.trim();
+    if (msg.length < 5) { out.textContent = '请填写申诉内容（至少 5 个字）'; return; }
+    btn.disabled = true; out.textContent = '提交中…';
+    fetch('/api/appeal', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ message: msg, contact: contact })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      btn.disabled = false;
+      if (j && j.ok) { out.textContent = '✓ ' + (j.message || '申诉已提交'); document.getElementById('message').value = ''; }
+      else { out.textContent = (j && j.error) || '提交失败'; }
+    }).catch(function () { btn.disabled = false; out.textContent = '网络错误，请稍后再试'; });
+  };
+})();
+</script>
+</body></html>
