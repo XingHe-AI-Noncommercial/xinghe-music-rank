@@ -17,6 +17,7 @@
     var r = await fetch(path, opts);
     var j = null; try { j = await r.json(); } catch (e) {}
     if (r.status === 403 && j && j.error === '网站维护中') showMaintenance();
+    if (r.status === 403 && j && j.banned) location.replace('/banned.html');
     return { status: r.status, ok: r.ok, data: j };
   }
   var toastEl = null, toastTimer = null;
