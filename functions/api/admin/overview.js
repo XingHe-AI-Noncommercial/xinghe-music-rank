@@ -3,7 +3,7 @@ import { json, fail, requireAdmin, periodStart, safe } from '../../_lib.js';
 import { todayStart } from '../_guard.js';
 
 async function _get({ env, request }) {
-  if (!(await requireAdmin(env, request))) return fail('未授权', 401);
+  if (!(await requireAdmin(env, request, 'overview'))) return fail('未授权', 401);
   const now = new Date().toISOString();
   const period = periodStart(new Date());
   const day = todayStart();
