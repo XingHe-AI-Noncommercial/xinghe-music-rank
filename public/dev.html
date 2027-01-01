@@ -19,20 +19,21 @@
   <div class="card" id="loginCard" style="display:none">
     <h2>🔐 开发者登录</h2>
     <div class="sub">请输入开发者后台密码。会话绑定当前 IP，有效期 7 天。</div>
-    <input class="input" id="pw" type="password" placeholder="开发者密码" autocomplete="off">
+    <input class="input" id="adminName" placeholder="管理员名（主管理员可留空）" autocomplete="off" style="margin-top:8px">
+    <input class="input" id="pw" type="password" placeholder="开发者密码" autocomplete="off" style="margin-top:8px">
     <button class="btn ok block" id="loginBtn" style="margin-top:12px">安全登录</button>
     <div class="hint" style="margin-top:8px">回车即可登录。未登录时下方功能全部隐藏。</div>
   </div>
 
   <div id="main" style="display:none">
 
-    <div class="card">
+    <div class="card" data-scope="overview">
       <h2>📊 总览</h2>
       <div class="sub">本期周期与审核状态一览。</div>
       <div class="grid" id="grid"></div>
     </div>
 
-    <div class="card">
+    <div class="card" data-scope="bv">
       <h2>📋 一键复制 BV</h2>
       <div class="sub">已上架 <b id="liveCount">—</b> 首；点按钮把全部 BV 号复制到剪贴板。</div>
       <div class="row">
@@ -40,7 +41,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" data-scope="overview">
       <h2>📋 一键复制前 20 名</h2>
       <div class="sub">复制本期<b>前 20 名</b>（Bili-Board 计分排名），每首一段、每行「标签：值」：本周排名 / 上周排名 / 在榜周数 / 最高排名 / 总得分 / 周环比增长率 / 播放 / 点赞 / 收藏 / 投币 / 视频名 / 日语名 / BV号 / P主 / 歌姫 / 发布时间。</div>
       <div class="row">
@@ -48,7 +49,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" data-scope="bv">
       <h2>⚡ 快速上架</h2>
       <div class="sub">跳过审核，直接进本期榜单。</div>
       <div class="row" style="margin-bottom:8px"><input class="input grow" id="qBv" placeholder="* BV 号，如 BV1xx1234567" autocomplete="off"></div>
@@ -65,7 +66,7 @@
       <button class="btn ok block" id="quickBtn">＋ 直接上架</button>
     </div>
 
-    <div class="card">
+    <div class="card" data-scope="tracks">
       <h2>📦 批量导入</h2>
       <div class="sub">每行一首：<b>视频名(中文名) | 日语名 | BV号 | P主 | 歌姫 | 发布时间 | 链接</b>。全部必填，空行自动忽略。</div>
       <textarea class="input" id="impText" rows="7" placeholder="每行一首：中文名|日语名|BV号|P主|歌姫|发布时间|链接&#10;例：夜に堕ちる|夜に堕ちる曲名|BV1xx1234567|夜行P|歌姫X|2026-01-15&#10;全部字段都必填；缺任一字段（如发布时间）的行会被跳过"></textarea>
@@ -79,7 +80,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" data-scope="tracks">
       <h2>🕒 待审核</h2>
       <div class="sub">「✓ 通过」进入本期榜单；「✕ 拒绝」会要求填写理由。</div>
       <div class="row" id="bulkBar" style="display:none">
@@ -91,7 +92,7 @@
       <div id="pendingEmpty" class="empty" style="display:none">没有待审核的投稿。</div>
     </div>
 
-    <div class="card">
+    <div class="card" data-scope="tracks">
       <h2>🎬 本期作品</h2>
       <div class="sub">已上架作品，可删除。共 <span id="liveTotal">—</span> 首。</div>
       <div class="row" style="margin-bottom:8px"><span class="tag">测试投票：每次投</span><input class="input" id="tvN" style="width:64px" value="1"><span class="tag">票（需无限投票窗口开启）</span></div>
@@ -99,7 +100,7 @@
       <div id="liveEmpty" class="empty" style="display:none">本期还没有上架作品。</div>
     </div>
 
-    <div class="card">
+    <div class="card" data-scope="settings">
       <h2>🛠 站点工具</h2>
       <div class="sub">开关与运维操作，操作后立即生效。</div>
       <div class="row">
@@ -122,7 +123,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" data-scope="ai">
       <h2>🤖 AI 对话设置</h2>
       <div class="sub">配置你的大模型 API。用户在首页「AI 对话」里提问，普通用户每天 100 次；珠宝顾问提示词已内置，无需另填。</div>
       <div class="row" style="margin-top:8px">
@@ -134,13 +135,16 @@
       <div class="row" style="margin-top:6px">
         <input class="input grow" id="aiModel" placeholder="模型名，如 deepseek-chat / gpt-4o-mini">
       </div>
+      <div class="row" style="margin-top:6px">
+        <textarea class="input grow" id="aiWords" rows="2" placeholder="敏感词（逗号或换行分隔，留空用内置默认词表）"></textarea>
+      </div>
       <div class="row" style="margin-top:8px">
         <button class="btn ok" id="aiSave">保存 AI 配置</button>
         <span class="tag" id="aiTag">未配置</span>
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" data-scope="mail">
       <h2>📧 邮箱设置（注册验证码）</h2>
       <div class="sub">用户注册时发验证码。可选：Zoho（你的邮箱，用应用专用密码）、Brevo、SendGrid、Resend。选 Zoho 时填下面 SMTP 四项；其他填 API Key。</div>
       <div class="row" style="margin-top:8px">
@@ -186,14 +190,29 @@
       <div id="netTestOut" class="sub" style="margin-top:8px;white-space:pre-wrap;line-height:1.5"></div>
     </div>
 
-    <div class="card">
+    <div class="card" data-scope="admins">
+      <h2>👑 管理员管理</h2>
+      <div class="sub">可创建多个管理员，按需勾选权限（类似 GitHub 令牌，只给最小必要权限）。主管理员拥有全部权限。</div>
+      <div class="row" style="margin-top:8px">
+        <input class="input grow" id="admName" placeholder="管理员名" autocomplete="off">
+        <input class="input grow" id="admPass" type="password" placeholder="密码（至少 6 位）" autocomplete="off">
+      </div>
+      <div id="admScopes" class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ok" id="admCreate">创建管理员</button>
+      </div>
+      <div id="admList" style="margin-top:10px"></div>
+      <div id="admEmpty" class="empty" style="display:none">还没有子管理员。</div>
+    </div>
+
+    <div class="card" data-scope="users">
       <h2>👥 用户管理（批准 ∞ 次 AI 对话）</h2>
       <div class="sub">AI 对话额度：游客 25 / 登录 50 / 批准 ∞ 每天。批准的用户不受次数限制。</div>
       <div class="row" style="margin-top:8px"><button class="btn" id="usersReload">刷新列表</button></div>
       <div id="usersList" style="margin-top:8px"></div>
     </div>
 
-    <div class="card">
+    <div class="card" data-scope="settings">
       <h2>♾ 无限投票（开发测试）</h2>
       <div class="sub">开启后，仅本控制台的「本期作品」测试投票可用无限票；访客及开发者直接访问公开站仍受每日限额。窗口结束后自动恢复每日限额。</div>
       <div class="row">
@@ -208,14 +227,14 @@
       <div class="hint" style="margin-top:8px">按北京时间填写；开始、结束都留空再保存 = 关闭无限投票。</div>
     </div>
 
-    <div class="card">
+    <div class="card" data-scope="settings">
       <h2>📢 公告栏</h2>
       <div class="sub">发布后出现在公告页，新公告在前。</div>
       <textarea class="input" id="annText" rows="3" maxlength="280" placeholder="写一条公告…"></textarea>
       <button class="btn ok block" id="annBtn" style="margin-top:10px">发布公告</button>
     </div>
 
-    <div class="card">
+    <div class="card" data-scope="ipban">
       <h2>🚫 IP 封禁</h2>
       <div class="sub">封禁后该 IP 无法访问榜单。时长选「永久」时不写截止时间。</div>
       <div class="row">
@@ -236,7 +255,7 @@
       <div id="banEmpty" class="empty" style="display:none">暂无封禁记录。</div>
     </div>
 
-    <div class="card">
+    <div class="card" data-scope="birthday">
       <h2>🎂 生日祝福总览</h2>
       <div class="sub">创建入口在公开页：<a href="/birthday.html">/birthday.html</a>。这里只管理与清理。</div>
       <div id="bdList"></div>
@@ -252,7 +271,7 @@
 (function () {
   var SEL = {
     authState: XH.$('#authState'), logout: XH.$('#logout'), themeSel: XH.$('#themeSel'),
-    loginCard: XH.$('#loginCard'), pw: XH.$('#pw'), loginBtn: XH.$('#loginBtn'),
+    loginCard: XH.$('#loginCard'), pw: XH.$('#pw'), loginBtn: XH.$('#loginBtn'), adminName: XH.$('#adminName'),
     main: XH.$('#main'), grid: XH.$('#grid'),
     liveCount: XH.$('#liveCount'), copyBv: XH.$('#copyBv'), copyBoard: XH.$('#copyBoard'), copyPrompt: XH.$('#copyPrompt'),
     tvN: XH.$('#tvN'),
@@ -268,7 +287,8 @@
     clearReject: XH.$('#clearReject'), backupBtn: XH.$('#backupBtn'),
     clearBoard: XH.$('#clearBoard'),
     bcText: XH.$('#bcText'), bcSend: XH.$('#bcSend'),
-    aiUrl: XH.$('#aiUrl'), aiKey: XH.$('#aiKey'), aiModel: XH.$('#aiModel'), aiSave: XH.$('#aiSave'), aiTag: XH.$('#aiTag'),
+    aiUrl: XH.$('#aiUrl'), aiKey: XH.$('#aiKey'), aiModel: XH.$('#aiModel'), aiWords: XH.$('#aiWords'), aiSave: XH.$('#aiSave'), aiTag: XH.$('#aiTag'),
+    admName: XH.$('#admName'), admPass: XH.$('#admPass'), admScopes: XH.$('#admScopes'), admCreate: XH.$('#admCreate'), admList: XH.$('#admList'), admEmpty: XH.$('#admEmpty'),
     mailProvider: XH.$('#mailProvider'), mailKey: XH.$('#mailKey'), mailFrom: XH.$('#mailFrom'), mailSave: XH.$('#mailSave'), mailTag: XH.$('#mailTag'), mailTest: XH.$('#mailTest'), mailTestOut: XH.$('#mailTestOut'), netTest: XH.$('#netTest'), netTestOut: XH.$('#netTestOut'),
     mailApiBlock: XH.$('#mailApiBlock'), mailSmtpBlock: XH.$('#mailSmtpBlock'),
     smtpHost: XH.$('#smtpHost'), smtpPort: XH.$('#smtpPort'), smtpUser: XH.$('#smtpUser'), smtpPass: XH.$('#smtpPass'),
@@ -324,12 +344,21 @@
     SEL.main.style.display = isAdmin ? 'block' : 'none';
     SEL.logout.style.display = isAdmin ? '' : 'none';
   }
+  var myScopes = ['*'];
+  function canScope(sc) { return myScopes.indexOf('*') >= 0 || myScopes.indexOf(sc) >= 0; }
+  function applyScopes(scopes, root) {
+    myScopes = root ? ['*'] : (scopes || []);
+    document.querySelectorAll('[data-scope]').forEach(function (el) {
+      var sc = el.getAttribute('data-scope');
+      el.style.display = canScope(sc) ? '' : 'none';
+    });
+  }
   function loadMe() {
     XH.api('/api/admin/me').then(function (r) {
       var d = r.data || {};
       admin = !!(r.ok && d.ok && d.admin);
       setAuth(admin);
-      if (admin) { loadAll(); }
+      if (admin) { applyScopes(d.scopes, d.root); loadAll(); }
     }).catch(function () { admin = false; setAuth(false); });
   }
   function doLogin() {
@@ -337,7 +366,7 @@
     if (!pw) { XH.toast('请输入开发者密码', true); return; }
     var b = SEL.loginBtn;
     b.disabled = true; b.textContent = '登录中…';
-    XH.api('/api/admin/login', { json: { password: pw } }).then(function (r) {
+    XH.api('/api/admin/login', { json: { name: SEL.adminName.value.trim(), password: pw } }).then(function (r) {
       b.disabled = false; b.textContent = '安全登录';
       var d = r.data || {};
       if (r.ok && d.ok) {
@@ -356,7 +385,7 @@
   // ---- 数据加载 ----
   function loadAll() {
     if (!admin) { return; }
-    syncVote(); syncMaint(); loadAi(); loadMail(); loadUsers(); loadOverview(); loadPending(); loadLive(); loadBans(); loadBdays(); loadInfinite();
+    syncVote(); syncMaint(); loadAi(); loadMail(); loadUsers(); loadOverview(); loadPending(); loadLive(); loadBans(); loadBdays(); loadInfinite(); loadAdmins();
   }
   function loadOverview() {
     XH.api('/api/admin/overview').then(function (r) {
@@ -498,6 +527,7 @@
       SEL.aiUrl.value = r.data.url || '';
       SEL.aiKey.value = r.data.key || '';
       SEL.aiModel.value = r.data.model || '';
+      SEL.aiWords.value = r.data.words || '';
       var on = !!(r.data.url && r.data.key);
       SEL.aiTag.textContent = on ? '已配置：' + (r.data.model || '未填模型') : '未配置';
       SEL.aiTag.style.color = on ? 'var(--ok)' : 'var(--bad)';
@@ -541,10 +571,16 @@
       if (!list.length) { SEL.usersList.innerHTML = '<div class="sub">还没有用户注册</div>'; return; }
       var h = '';
       list.forEach(function (u) {
-        h += '<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0">' +
-          '<div><b>' + (u.name || u.email.split('@')[0]) + '</b> <span class="dim" style="font-size:12px">' + u.email + '</span>' +
-          (u.approved ? ' <span class="tag" style="color:var(--ok);border-color:var(--ok)">已批准 ∞</span>' : '') + '</div>' +
-          '<button class="btn ' + (u.approved ? 'warn' : 'ok') + '" data-uid="' + u.id + '" data-appr="' + (u.approved ? '0' : '1') + '">' + (u.approved ? '取消批准' : '批准') + '</button></div>';
+        var banTag = u.banned ? ' <span class="tag" style="color:var(--bad);border-color:var(--bad)">已封禁' + (u.banUntil ? '至 ' + new Date(u.banUntil).toLocaleString() : '·永久') + '</span>' : '';
+        h += '<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0;flex-wrap:wrap;gap:6px">' +
+          '<div style="flex:1;min-width:180px"><b>' + XH.esc(u.name || u.email.split('@')[0]) + '</b> <span class="dim" style="font-size:12px">' + XH.esc(u.email) + '</span>' +
+          (u.approved ? ' <span class="tag" style="color:var(--ok);border-color:var(--ok)">已批准 ∞</span>' : '') + banTag + '</div>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+          '<button class="btn ' + (u.approved ? 'warn' : 'ok') + '" data-uid="' + u.id + '" data-appr="' + (u.approved ? '0' : '1') + '">' + (u.approved ? '取消批准' : '批准') + '</button>' +
+          (u.banned
+            ? '<button class="btn ok" data-unban="' + u.id + '">解封</button>'
+            : '<button class="btn bad" data-ban="' + u.id + '">封禁</button>') +
+          '</div></div>';
       });
       SEL.usersList.innerHTML = h;
       SEL.usersList.querySelectorAll('button[data-uid]').forEach(function (b) {
@@ -552,7 +588,114 @@
           post('/api/admin/users', { id: b.dataset.uid, approved: b.dataset.appr === '1' }).then(function () { loadUsers(); });
         });
       });
+      SEL.usersList.querySelectorAll('button[data-unban]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (!confirm('确认解封该账号？')) return;
+          post('/api/admin/users', { id: b.dataset.unban, action: 'unban' }).then(function (d) {
+            if (d) { XH.toast('已解封'); loadUsers(); }
+          });
+        });
+      });
+      SEL.usersList.querySelectorAll('button[data-ban]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var ttl = prompt('封禁时长：perm 永久 / 1d / 7d / 30d', '7d');
+          if (ttl == null) return;
+          var reason = prompt('封禁原因', '违规内容');
+          if (reason == null) return;
+          post('/api/admin/users', { id: b.dataset.ban, action: 'ban', until: ttl.trim(), reason: reason.trim() }).then(function (d) {
+            if (d) { XH.toast('已封禁'); loadUsers(); }
+          });
+        });
+      });
     }).catch(function () {});
+  }
+
+  // ---- 管理员管理 ----
+  var SCOPE_DEFS = [
+    ['overview', '总览'], ['tracks', '投稿/歌曲管理'], ['users', '用户管理（批准/封禁/解封）'],
+    ['ipban', 'IP 封禁'], ['settings', '站点设置（公告/广播/维护/无限投票）'], ['mail', '邮箱设置与测试'],
+    ['ai', 'AI 配置'], ['net', '网络测试'], ['backup', '备份'], ['birthday', '生日祝福'],
+    ['vote', '投票管理/测试'], ['bv', 'BV 工具'], ['admins', '管理员管理']
+  ];
+  function renderScopeChecks(container, checked) {
+    container.innerHTML = SCOPE_DEFS.map(function (s) {
+      return '<label class="row" style="width:auto;margin:0"><input type="checkbox" value="' + s[0] + '"' +
+        ((checked && checked.indexOf(s[0]) >= 0) ? ' checked' : '') + '> ' + s[1] + '</label>';
+    }).join('');
+  }
+  function loadAdmins() {
+    if (!canScope('admins')) { return; }
+    XH.api('/api/admin/admins').then(function (r) {
+      if (!(r.ok && r.data)) return;
+      var list = r.data.admins || [];
+      if (!list.length) { SEL.admList.innerHTML = ''; SEL.admEmpty.style.display = 'block'; return; }
+      SEL.admEmpty.style.display = 'none';
+      SEL.admList.innerHTML = list.map(function (a) {
+        var scopeLabels = a.scopes.map(function (k) {
+          var f = SCOPE_DEFS.filter(function (s) { return s[0] === k; })[0];
+          return f ? f[1] : k;
+        }).join('、');
+        return '<div style="border-bottom:1px solid var(--line);padding:8px 0">' +
+          '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px">' +
+            '<div><b>' + XH.esc(a.name) + '</b>' + (a.disabled ? ' <span class="tag" style="color:var(--bad);border-color:var(--bad)">已停用</span>' : '') +
+            '<div class="sub" style="margin-top:4px">权限：' + XH.esc(scopeLabels || '无') + '</div></div>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+              '<button class="btn" data-edit="' + a.id + '">改权限</button>' +
+              '<button class="btn ' + (a.disabled ? 'ok' : 'warn') + '" data-toggle="' + a.id + '" data-dis="' + (a.disabled ? '0' : '1') + '">' + (a.disabled ? '启用' : '停用') + '</button>' +
+              '<button class="btn bad" data-del="' + a.id + '">删除</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="row" data-editbox="' + a.id + '" style="display:none;margin-top:8px;flex-wrap:wrap;gap:6px"></div>' +
+          '</div>';
+      }).join('');
+      SEL.admList.querySelectorAll('button[data-toggle]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          post('/api/admin/admins', { action: 'update', id: b.dataset.toggle, disabled: b.dataset.dis === '1' }).then(function (d) {
+            if (d) { loadAdmins(); }
+          });
+        });
+      });
+      SEL.admList.querySelectorAll('button[data-del]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (!confirm('确认删除该管理员？')) return;
+          post('/api/admin/admins', { action: 'delete', id: b.dataset.del }).then(function (d) {
+            if (d) { XH.toast('已删除'); loadAdmins(); }
+          });
+        });
+      });
+      SEL.admList.querySelectorAll('button[data-edit]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var box = SEL.admList.querySelector('[data-editbox="' + b.dataset.edit + '"]');
+          if (!box) return;
+          if (box.style.display === 'none') {
+            var a = list.filter(function (x) { return x.id === b.dataset.edit; })[0];
+            renderScopeChecks(box, a ? a.scopes : []);
+            box.innerHTML += '<button class="btn ok" data-save="' + b.dataset.edit + '">保存权限</button>';
+            box.style.display = 'flex';
+            var sv = box.querySelector('button[data-save]');
+            sv.addEventListener('click', function () {
+              var scopes = [];
+              box.querySelectorAll('input[type=checkbox]:checked').forEach(function (c) { scopes.push(c.value); });
+              post('/api/admin/admins', { action: 'update', id: b.dataset.edit, scopes: scopes }).then(function (d) {
+                if (d) { XH.toast('权限已更新'); loadAdmins(); }
+              });
+            });
+          } else {
+            box.style.display = 'none';
+          }
+        });
+      });
+    }).catch(function () {});
+  }
+  if (SEL.admScopes) renderScopeChecks(SEL.admScopes, []);
+  if (SEL.admCreate) {
+    SEL.admCreate.addEventListener('click', function () {
+      var scopes = [];
+      SEL.admScopes.querySelectorAll('input[type=checkbox]:checked').forEach(function (c) { scopes.push(c.value); });
+      post('/api/admin/admins', { action: 'create', name: SEL.admName.value.trim(), password: SEL.admPass.value, scopes: scopes }).then(function (d) {
+        if (d) { XH.toast('已创建管理员'); SEL.admName.value = ''; SEL.admPass.value = ''; loadAdmins(); }
+      });
+    });
   }
 
   // ---- 审核操作 ----
@@ -862,7 +1005,7 @@
     });
   });
   SEL.aiSave.addEventListener('click', function () {
-    var cfg = { url: SEL.aiUrl.value.trim(), key: SEL.aiKey.value.trim(), model: SEL.aiModel.value.trim() };
+    var cfg = { url: SEL.aiUrl.value.trim(), key: SEL.aiKey.value.trim(), model: SEL.aiModel.value.trim(), words: SEL.aiWords.value.trim() };
     post('/api/admin/ai', cfg).then(function (d) {
       if (!d) { return; }
       XH.toast('AI 配置已保存');
