@@ -139,15 +139,25 @@ export function ipv6Prefix64(ip) {
   if (!g) return '';
   return g.slice(0, 4).join(':');
 }
-// 两个 IP 是否视为同一封禁对象：完全相同，或同属一个 IPv6 /64 网段
+// 占位 / 内网 IP：不能作为封禁对象，否则会误封所有人
+export function isPlaceholderIP(ip) {
+  const s = normalizeIP(ip);
+  if (!s) return true;
+  if (s === '0.0.0.0' || s === '::' || s === 'unknown') return true;
+  if (s === '::1' || s.startsWith('127.')) return true;
+  if (s.startsWith('10.') || s.startsWith('192.168.') || s.startsWith('169.254.')) return true;
+  if (/^172\.(1[6-9]|2\d|3[01])\./.test(s)) return true;
+  return false;
+}
+// 两个 IP 是否视为同一封禁对象：完全相同（IPv4 与 IPv6 分别精确匹配，不再按网段误伤）
 export function ipMatches(stored, current) {
   const a = normalizeIP(stored), b = normalizeIP(current);
   if (!a || !b) return false;
-  if (a === b) return true;
-  if (a.includes(':') && b.includes(':')) return ipv6Prefix64(a) !== '' && ipv6Prefix64(a) === ipv6Prefix64(b);
-  return false;
+  if (isPlaceholderIP(a) || isPlaceholderIP(b)) return false;
+  return a === b;
 }
 export async function isBanned(env, ip) {
+  if (isPlaceholderIP(ip)) return false;
   const rows = (await env.DB.prepare('SELECT ip, until FROM ip_bans').all()).results || [];
   const now = Date.now();
   for (const r of rows) {
@@ -282,7 +292,7 @@ export function isValidScope(s) { return ADMIN_SCOPE_KEYS.includes(s); }
 // 封禁一个 IP（与 admin/ban.js 同一张表与更新逻辑）
 export async function banIP(env, ip, until, reason) {
   const norm = normalizeIP(ip);
-  if (!norm) return;
+  if (!norm || isPlaceholderIP(norm)) return;
   const untilVal = until ? String(until) : null;
   const now = new Date().toISOString();
   const existing = await env.DB.prepare('SELECT id FROM ip_bans WHERE ip=? ORDER BY id DESC LIMIT 1').bind(norm).first();
