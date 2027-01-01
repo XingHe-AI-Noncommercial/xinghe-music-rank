@@ -140,6 +140,9 @@
         <textarea class="input grow" id="aiWords" rows="2" placeholder="敏感词（逗号或换行分隔，留空用内置默认词表）"></textarea>
       </div>
       <div class="row" style="margin-top:6px">
+        <textarea class="input grow" id="aiWelcomePrompt" rows="3" placeholder="开场提示词（所有人开始聊天时生效，可用 AI 对话页的「提示词加持模式」自动润色更新）"></textarea>
+      </div>
+      <div class="row" style="margin-top:6px">
         <textarea class="input grow" id="aiDevPrompt" rows="3" placeholder="开发者提示词（仅管理员与 AI 聊天时生效，可补充网站知识/运营说明）"></textarea>
       </div>
       <div class="row" style="margin-top:6px">
@@ -309,7 +312,7 @@
     clearReject: XH.$('#clearReject'), backupBtn: XH.$('#backupBtn'),
     clearBoard: XH.$('#clearBoard'),
     bcText: XH.$('#bcText'), bcSend: XH.$('#bcSend'),
-    aiUrl: XH.$('#aiUrl'), aiKey: XH.$('#aiKey'), aiModel: XH.$('#aiModel'), aiModelGuest: XH.$('#aiModelGuest'), aiWords: XH.$('#aiWords'), aiDevPrompt: XH.$('#aiDevPrompt'), aiLoginOnly: XH.$('#aiLoginOnly'), aiSave: XH.$('#aiSave'), aiTag: XH.$('#aiTag'),
+    aiUrl: XH.$('#aiUrl'), aiKey: XH.$('#aiKey'), aiModel: XH.$('#aiModel'), aiModelGuest: XH.$('#aiModelGuest'), aiWords: XH.$('#aiWords'), aiDevPrompt: XH.$('#aiDevPrompt'), aiWelcomePrompt: XH.$('#aiWelcomePrompt'), aiLoginOnly: XH.$('#aiLoginOnly'), aiSave: XH.$('#aiSave'), aiTag: XH.$('#aiTag'),
     admName: XH.$('#admName'), admPass: XH.$('#admPass'), admScopes: XH.$('#admScopes'), admCreate: XH.$('#admCreate'), admList: XH.$('#admList'), admEmpty: XH.$('#admEmpty'),
     mailProvider: XH.$('#mailProvider'), mailKey: XH.$('#mailKey'), mailFrom: XH.$('#mailFrom'), mailSave: XH.$('#mailSave'), mailTag: XH.$('#mailTag'), mailTest: XH.$('#mailTest'), mailTestOut: XH.$('#mailTestOut'), netTest: XH.$('#netTest'), netTestOut: XH.$('#netTestOut'),
     mailApiBlock: XH.$('#mailApiBlock'), mailSmtpBlock: XH.$('#mailSmtpBlock'),
@@ -631,6 +634,7 @@
       SEL.aiModelGuest.value = r.data.modelGuest || '';
       SEL.aiWords.value = r.data.words || '';
       SEL.aiDevPrompt.value = r.data.devPrompt || '';
+      SEL.aiWelcomePrompt.value = r.data.welcomePrompt || '';
       SEL.aiLoginOnly.checked = !!r.data.loginOnly;
       var on = !!(r.data.url && r.data.key);
       SEL.aiTag.textContent = on ? '已配置：' + (r.data.model || '未填模型') : '未配置';
@@ -1109,7 +1113,7 @@
     });
   });
   SEL.aiSave.addEventListener('click', function () {
-    var cfg = { url: SEL.aiUrl.value.trim(), key: SEL.aiKey.value.trim(), model: SEL.aiModel.value.trim(), modelUser: SEL.aiModel.value.trim(), modelGuest: SEL.aiModelGuest.value.trim(), words: SEL.aiWords.value.trim(), devPrompt: SEL.aiDevPrompt.value.trim(), loginOnly: SEL.aiLoginOnly.checked };
+    var cfg = { url: SEL.aiUrl.value.trim(), key: SEL.aiKey.value.trim(), model: SEL.aiModel.value.trim(), modelUser: SEL.aiModel.value.trim(), modelGuest: SEL.aiModelGuest.value.trim(), words: SEL.aiWords.value.trim(), devPrompt: SEL.aiDevPrompt.value.trim(), welcomePrompt: SEL.aiWelcomePrompt.value.trim(), loginOnly: SEL.aiLoginOnly.checked };
     post('/api/admin/ai', cfg).then(function (d) {
       if (!d) { return; }
       XH.toast('AI 配置已保存');
