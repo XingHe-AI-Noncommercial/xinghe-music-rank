@@ -1,5 +1,5 @@
 // ---- 用户注册：发送邮箱验证码 ----
-import { json, fail, safe, emailDomainAllowed } from '../../_lib.js';
+import { json, fail, safe } from '../../_lib.js';
 import { ensureAuthTables, sendMail, randomToken } from '../../_auth.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -12,7 +12,6 @@ export const onRequestPost = safe(async ({ env, request }) => {
   const password = String(body.password || '');
 
   if (!EMAIL_RE.test(email)) return fail('邮箱格式不正确');
-  if (!emailDomainAllowed(email)) return fail('仅支持 @qq.com / @163.com / @gmail.com / @139.com / @outlook.com 邮箱');
   if (password.length < 6) return fail('密码至少 6 位');
 
   const existing = await env.DB.prepare('SELECT id FROM users WHERE email=?').bind(email).first();
