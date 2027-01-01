@@ -2,7 +2,7 @@
 import { json, fail, requireAdmin, periodStart, safe } from '../../_lib.js';
 
 async function _post({ env, request }) {
-  if (!(await requireAdmin(env, request))) return fail('未授权', 401);
+  if (!(await requireAdmin(env, request, 'bv'))) return fail('未授权', 401);
   let body; try { body = await request.json(); } catch { return fail('无效请求'); }
   if (body.action === 'copy') {
     const rows = (await env.DB.prepare("SELECT bv FROM tracks WHERE status='approved'").all()).results || [];
