@@ -99,11 +99,89 @@ export async function carryPeriod(env) {
     await setSetting(env, '__carry_period', cur);
   } catch (e) { /* 结转失败不阻塞请求 */ }
 }
+// ---- IP 规范化与 IPv6 网段匹配 ----
+export function normalizeIP(ip) {
+  let s = String(ip || '').trim().toLowerCase();
+  if (s.startsWith('::ffff:')) s = s.slice(7);
+  return s;
+}
+function ipv6Groups(ip) {
+  const s = normalizeIP(ip);
+  if (!s.includes(':')) return null;
+  let parts = s.split('::');
+  const parse = (str) => (str ? str.split(':') : []);
+  let head = parse(parts[0]), tail = parts.length > 1 ? parse(parts[1]) : [];
+  if (parts.length > 2) return null;
+  const groups = [];
+  for (const g of head.concat(tail)) {
+    if (g === '') return null;
+    if (g.includes('.')) {
+      const nums = g.split('.').map(Number);
+      if (nums.length !== 4 || nums.some(n => !(n >= 0 && n <= 255))) return null;
+      groups.push(((nums[0] << 8) | nums[1]).toString(16), ((nums[2] << 8) | nums[3]).toString(16));
+    } else {
+      if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
+      groups.push(g);
+    }
+  }
+  const missing = 8 - groups.length;
+  if (missing < 0) return null;
+  if (parts.length === 2) {
+    const idx = head.length;
+    const expanded = groups.slice(0, idx).concat(new Array(missing).fill('0'), groups.slice(idx));
+    return expanded.map(g => g.padStart(4, '0'));
+  }
+  if (groups.length !== 8) return null;
+  return groups.map(g => g.padStart(4, '0'));
+}
+export function ipv6Prefix64(ip) {
+  const g = ipv6Groups(ip);
+  if (!g) return '';
+  return g.slice(0, 4).join(':');
+}
+// 两个 IP 是否视为同一封禁对象：完全相同，或同属一个 IPv6 /64 网段
+export function ipMatches(stored, current) {
+  const a = normalizeIP(stored), b = normalizeIP(current);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.includes(':') && b.includes(':')) return ipv6Prefix64(a) !== '' && ipv6Prefix64(a) === ipv6Prefix64(b);
+  return false;
+}
 export async function isBanned(env, ip) {
-  const r = await env.DB.prepare('SELECT until FROM ip_bans WHERE ip=? ORDER BY id DESC LIMIT 1').bind(ip).first();
-  if (!r) return false;
-  if (!r.until) return true;
-  return new Date(r.until).getTime() > Date.now();
+  const rows = (await env.DB.prepare('SELECT ip, until FROM ip_bans').all()).results || [];
+  const now = Date.now();
+  for (const r of rows) {
+    if (!ipMatches(r.ip, ip)) continue;
+    if (!r.until || new Date(r.until).getTime() > now) return true;
+  }
+  return false;
+}
+
+// ---- 用户 IP 记录（封账号时一起封其 IPv4 / IPv6） ----
+let userIpsEnsured = false;
+export async function ensureUserIps(env) {
+  if (userIpsEnsured) return;
+  try {
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS user_ips (user_id TEXT NOT NULL, ip TEXT NOT NULL, last_seen INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id,ip))').run();
+  } catch (e) { /* 已存在 */ }
+  userIpsEnsured = true;
+}
+export async function recordUserIP(env, userId, ip) {
+  if (!userId || !ip) return;
+  await ensureUserIps(env);
+  await env.DB.prepare('INSERT INTO user_ips(user_id,ip,last_seen) VALUES(?,?,?) ON CONFLICT(user_id,ip) DO UPDATE SET last_seen=excluded.last_seen')
+    .bind(userId, normalizeIP(ip), Date.now()).run();
+}
+export async function banIPsOfUser(env, userId, until, reason) {
+  await ensureUserIps(env);
+  const rows = (await env.DB.prepare('SELECT ip FROM user_ips WHERE user_id=?').bind(userId).all()).results || [];
+  for (const r of rows) await banIP(env, r.ip, until, reason);
+  return rows.map(r => r.ip);
+}
+export async function usersOfIP(env, ip) {
+  await ensureUserIps(env);
+  const rows = (await env.DB.prepare('SELECT user_id, ip FROM user_ips').all()).results || [];
+  return rows.filter(r => ipMatches(r.ip, ip)).map(r => r.user_id);
 }
 
 // ---- 管理员会话（cookie 签名） ----
@@ -203,13 +281,15 @@ export function isValidScope(s) { return ADMIN_SCOPE_KEYS.includes(s); }
 
 // 封禁一个 IP（与 admin/ban.js 同一张表与更新逻辑）
 export async function banIP(env, ip, until, reason) {
+  const norm = normalizeIP(ip);
+  if (!norm) return;
   const untilVal = until ? String(until) : null;
   const now = new Date().toISOString();
-  const existing = await env.DB.prepare('SELECT id FROM ip_bans WHERE ip=? ORDER BY id DESC LIMIT 1').bind(ip).first();
+  const existing = await env.DB.prepare('SELECT id FROM ip_bans WHERE ip=? ORDER BY id DESC LIMIT 1').bind(norm).first();
   if (existing) {
     await env.DB.prepare('UPDATE ip_bans SET until=?, reason=?, created_at=? WHERE id=?').bind(untilVal, String(reason || ''), now, existing.id).run();
   } else {
-    await env.DB.prepare('INSERT INTO ip_bans(ip,until,reason,created_at) VALUES(?,?,?,?)').bind(ip, untilVal, String(reason || ''), now).run();
+    await env.DB.prepare('INSERT INTO ip_bans(ip,until,reason,created_at) VALUES(?,?,?,?)').bind(norm, untilVal, String(reason || ''), now).run();
   }
 }
 
