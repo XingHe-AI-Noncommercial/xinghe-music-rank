@@ -2,13 +2,13 @@
 import { json, fail, requireAdmin, safe } from '../../_lib.js';
 
 async function _get({ env, request }) {
-  if (!(await requireAdmin(env, request))) return fail('未授权', 401);
+  if (!(await requireAdmin(env, request, 'ipban'))) return fail('未授权', 401);
   const rows = (await env.DB.prepare('SELECT id, ip, until, reason, created_at FROM ip_bans ORDER BY id DESC').all()).results || [];
   return json({ ok: true, items: rows });
 }
 
 async function _post({ env, request }) {
-  if (!(await requireAdmin(env, request))) return fail('未授权', 401);
+  if (!(await requireAdmin(env, request, 'ipban'))) return fail('未授权', 401);
   let body; try { body = await request.json(); } catch { return fail('无效请求'); }
   const ip = String(body.ip || '').trim();
   if (!ip) return fail('请填写IP');
