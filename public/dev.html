@@ -177,6 +177,10 @@
         <span class="tag" id="mailTag">未配置</span>
       </div>
       <div id="mailTestOut" class="sub" style="margin-top:8px;white-space:pre-wrap;line-height:1.5"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="netTest">🌐 网络连通性测试</button>
+      </div>
+      <div id="netTestOut" class="sub" style="margin-top:8px;white-space:pre-wrap;line-height:1.5"></div>
     </div>
 
     <div class="card">
@@ -262,7 +266,7 @@
     clearBoard: XH.$('#clearBoard'),
     bcText: XH.$('#bcText'), bcSend: XH.$('#bcSend'),
     aiUrl: XH.$('#aiUrl'), aiKey: XH.$('#aiKey'), aiModel: XH.$('#aiModel'), aiSave: XH.$('#aiSave'), aiTag: XH.$('#aiTag'),
-    mailProvider: XH.$('#mailProvider'), mailKey: XH.$('#mailKey'), mailFrom: XH.$('#mailFrom'), mailSave: XH.$('#mailSave'), mailTag: XH.$('#mailTag'), mailTest: XH.$('#mailTest'), mailTestOut: XH.$('#mailTestOut'),
+    mailProvider: XH.$('#mailProvider'), mailKey: XH.$('#mailKey'), mailFrom: XH.$('#mailFrom'), mailSave: XH.$('#mailSave'), mailTag: XH.$('#mailTag'), mailTest: XH.$('#mailTest'), mailTestOut: XH.$('#mailTestOut'), netTest: XH.$('#netTest'), netTestOut: XH.$('#netTestOut'),
     mailApiBlock: XH.$('#mailApiBlock'), mailSmtpBlock: XH.$('#mailSmtpBlock'),
     smtpHost: XH.$('#smtpHost'), smtpPort: XH.$('#smtpPort'), smtpUser: XH.$('#smtpUser'), smtpPass: XH.$('#smtpPass'),
     usersList: XH.$('#usersList'), usersReload: XH.$('#usersReload'),
@@ -866,6 +870,21 @@
         SEL.mailTestOut.textContent = lines;
       }
     }).catch(function () { SEL.mailTestOut.textContent = '请求失败（可能是未登录或超时）'; });
+  });
+  SEL.netTest.addEventListener('click', function () {
+    SEL.netTestOut.textContent = '测试中…（最多约 15 秒）';
+    XH.api('/api/admin/net-test').then(function (r) {
+      var d = r.data || {};
+      if (r.ok && d.ok) {
+        var lines = (d.results || []).map(function (x) {
+          if (x.ok) return '✅ ' + x.name + '  ' + x.status + '  ' + x.ms + 'ms' + (x.body ? '  → ' + x.body : '');
+          return '❌ ' + x.name + '  ' + (x.status || '') + '  ' + x.ms + 'ms  ' + (x.error || '');
+        });
+        SEL.netTestOut.textContent = lines.join('\n');
+      } else {
+        SEL.netTestOut.textContent = (d.error || '请求失败（可能未登录）');
+      }
+    }).catch(function () { SEL.netTestOut.textContent = '请求失败（可能是未登录或超时）'; });
   });
   SEL.mailSave.addEventListener('click', function () {
     var cfg = { provider: SEL.mailProvider.value, key: SEL.mailKey.value.trim(), from: SEL.mailFrom.value.trim(),
