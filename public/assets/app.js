@@ -17,7 +17,7 @@
     var r = await fetch(path, opts);
     var j = null; try { j = await r.json(); } catch (e) {}
     if (r.status === 403 && j && j.error === '网站维护中') showMaintenance();
-    if (r.status === 403 && j && j.banned) location.replace('/banned.html');
+    if (r.status === 403 && j && j.banned && location.pathname.indexOf('/dev') !== 0) location.replace('/banned.html');
     return { status: r.status, ok: r.ok, data: j };
   }
   var toastEl = null, toastTimer = null;
@@ -48,6 +48,10 @@
   try { fetch('/api/log', { method: 'POST', keepalive: true }); } catch (e) {}
   // 封禁检查
   (async function () {
-    try { var r = await api('/api/ban/check'); if (r.ok && r.data && r.data.banned) { location.replace('/banned.html'); } } catch (e) {}
+    try {
+      if (location.pathname.indexOf('/dev') === 0) return; // 开发者后台保留解封入口
+      var r = await api('/api/ban/check');
+      if (r.ok && r.data && r.data.banned) { location.replace('/banned.html'); }
+    } catch (e) {}
   })();
 })();
