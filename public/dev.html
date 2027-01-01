@@ -209,9 +209,6 @@
       </div>
       <div id="admScopes" class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"></div>
       <div class="row" style="margin-top:8px">
-        <input class="input grow" id="admRate" type="number" min="0" placeholder="AI 频率限制：每分钟次数，0 或留空 = 不限" autocomplete="off">
-      </div>
-      <div class="row" style="margin-top:8px">
         <button class="btn ok" id="admCreate">创建管理员</button>
       </div>
       <div id="admList" style="margin-top:10px"></div>
@@ -316,7 +313,7 @@
     clearBoard: XH.$('#clearBoard'),
     bcText: XH.$('#bcText'), bcSend: XH.$('#bcSend'),
     aiUrl: XH.$('#aiUrl'), aiKey: XH.$('#aiKey'), aiModel: XH.$('#aiModel'), aiModelGuest: XH.$('#aiModelGuest'), aiWords: XH.$('#aiWords'), aiDevPrompt: XH.$('#aiDevPrompt'), aiWelcomePrompt: XH.$('#aiWelcomePrompt'), aiLoginOnly: XH.$('#aiLoginOnly'), aiSave: XH.$('#aiSave'), aiTag: XH.$('#aiTag'),
-    admName: XH.$('#admName'), admPass: XH.$('#admPass'), admScopes: XH.$('#admScopes'), admRate: XH.$('#admRate'), admCreate: XH.$('#admCreate'), admList: XH.$('#admList'), admEmpty: XH.$('#admEmpty'),
+    admName: XH.$('#admName'), admPass: XH.$('#admPass'), admScopes: XH.$('#admScopes'), admCreate: XH.$('#admCreate'), admList: XH.$('#admList'), admEmpty: XH.$('#admEmpty'),
     mailProvider: XH.$('#mailProvider'), mailKey: XH.$('#mailKey'), mailFrom: XH.$('#mailFrom'), mailSave: XH.$('#mailSave'), mailTag: XH.$('#mailTag'), mailTest: XH.$('#mailTest'), mailTestOut: XH.$('#mailTestOut'), netTest: XH.$('#netTest'), netTestOut: XH.$('#netTestOut'),
     mailApiBlock: XH.$('#mailApiBlock'), mailSmtpBlock: XH.$('#mailSmtpBlock'),
     smtpHost: XH.$('#smtpHost'), smtpPort: XH.$('#smtpPort'), smtpUser: XH.$('#smtpUser'), smtpPass: XH.$('#smtpPass'),
@@ -749,8 +746,7 @@
         return '<div style="border-bottom:1px solid var(--line);padding:8px 0">' +
           '<div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:6px">' +
             '<div><b>' + XH.esc(a.name) + '</b>' + (a.disabled ? ' <span class="tag" style="color:var(--bad);border-color:var(--bad)">已停用</span>' : '') +
-            '<div class="sub" style="margin-top:4px">权限：' + XH.esc(scopeLabels || '无') + '</div>' +
-            '<div class="sub" style="margin-top:2px">AI 频率：' + (a.rateLimit ? '每分钟 ' + a.rateLimit + ' 次' : '不限') + '</div></div>' +
+            '<div class="sub" style="margin-top:4px">权限：' + XH.esc(scopeLabels || '无') + '</div></div>' +
             '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
               '<button class="btn" data-edit="' + a.id + '">改权限</button>' +
               '<button class="btn ' + (a.disabled ? 'ok' : 'warn') + '" data-toggle="' + a.id + '" data-dis="' + (a.disabled ? '0' : '1') + '">' + (a.disabled ? '启用' : '停用') + '</button>' +
@@ -782,17 +778,14 @@
           if (box.style.display === 'none') {
             var a = list.filter(function (x) { return x.id === b.dataset.edit; })[0];
             renderScopeChecks(box, a ? a.scopes : []);
-            box.innerHTML += '<input class="input" type="number" min="0" data-rate="' + b.dataset.edit + '" placeholder="每分钟次数，0=不限" value="' + (a && a.rateLimit ? a.rateLimit : '') + '">';
-            box.innerHTML += '<button class="btn ok" data-save="' + b.dataset.edit + '">保存</button>';
+            box.innerHTML += '<button class="btn ok" data-save="' + b.dataset.edit + '">保存权限</button>';
             box.style.display = 'flex';
             var sv = box.querySelector('button[data-save]');
             sv.addEventListener('click', function () {
               var scopes = [];
               box.querySelectorAll('input[type=checkbox]:checked').forEach(function (c) { scopes.push(c.value); });
-              var rateEl = box.querySelector('input[data-rate]');
-              var rateLimit = rateEl ? Math.max(0, parseInt(rateEl.value, 10) || 0) : 0;
-              post('/api/admin/admins', { action: 'update', id: b.dataset.edit, scopes: scopes, rateLimit: rateLimit }).then(function (d) {
-                if (d) { XH.toast('已更新'); loadAdmins(); }
+              post('/api/admin/admins', { action: 'update', id: b.dataset.edit, scopes: scopes }).then(function (d) {
+                if (d) { XH.toast('权限已更新'); loadAdmins(); }
               });
             });
           } else {
@@ -807,9 +800,8 @@
     SEL.admCreate.addEventListener('click', function () {
       var scopes = [];
       SEL.admScopes.querySelectorAll('input[type=checkbox]:checked').forEach(function (c) { scopes.push(c.value); });
-      var rateLimit = SEL.admRate ? Math.max(0, parseInt(SEL.admRate.value, 10) || 0) : 0;
-      post('/api/admin/admins', { action: 'create', name: SEL.admName.value.trim(), password: SEL.admPass.value, scopes: scopes, rateLimit: rateLimit }).then(function (d) {
-        if (d) { XH.toast('已创建管理员'); SEL.admName.value = ''; SEL.admPass.value = ''; if (SEL.admRate) SEL.admRate.value = ''; loadAdmins(); }
+      post('/api/admin/admins', { action: 'create', name: SEL.admName.value.trim(), password: SEL.admPass.value, scopes: scopes }).then(function (d) {
+        if (d) { XH.toast('已创建管理员'); SEL.admName.value = ''; SEL.admPass.value = ''; loadAdmins(); }
       });
     });
   }
