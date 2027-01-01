@@ -62,13 +62,6 @@ const NORMAL_PROMPT = `你是「星河音浪榜」的友好在线助手，负责
 - 也可以闲聊、答疑、陪聊，态度友好，语言简体中文。
 - 不知道的就说不知道，不编造；涉及站规不确定处，建议以 /rules.html 和公告为准。`;
 
-async function saveChat(env, key, mode, role, content) {
-  try {
-    await env.DB.prepare('INSERT INTO ai_chat(key,mode,role,content,created_at) VALUES(?,?,?,?,?)')
-      .bind(key, String(mode || ''), role, String(content || '').slice(0, 4000), Date.now()).run();
-  } catch (e) { /* 记录失败不阻塞 */ }
-}
-
 let ensured = false;
 async function ensureTable(env) {
   if (ensured) return;
@@ -77,7 +70,6 @@ async function ensureTable(env) {
     if (!row) await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_usage (ip TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(ip,day))').run();
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_rl (key TEXT NOT NULL, minute TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(key,minute))').run();
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS ip_requests (ip TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(ip,day))').run();
-    await env.DB.prepare('CREATE TABLE IF NOT EXISTS ai_chat (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL, mode TEXT NOT NULL DEFAULT \'\', role TEXT NOT NULL, content TEXT NOT NULL, created_at INTEGER NOT NULL)').run();
   } catch (e) { /* 已存在 */ }
   ensured = true;
 }
@@ -103,22 +95,21 @@ export const onRequestPost = safe(async ({ env, request }) => {
   // 记录每个 IP 的请求次数（管理员据此发现异常）
   await env.DB.prepare('INSERT INTO ip_requests(ip,day,n) VALUES(?,?,1) ON CONFLICT(ip,day) DO UPDATE SET n=n+1').bind(normalizeIP(ip), day).run();
 
-  // 身份：必须登录（管理员会话也可）；不设每日额度，只做每分钟限速
+  // 身份与额度：批准∞ > 登录50 > 游客25
   const user = await sessionUser(env, request);
   const admin = await getAdmin(env, request);
   if (user) { try { await recordUserIP(env, user.id, ip); } catch (e) { /* 记录失败不阻塞 */ } }
-  if (!user && !admin) return fail('请先登录后再使用 AI 对话', 401);
+  if ((await getSetting(env, 'ai_login_only', '0')) === '1' && !user && !admin) return fail('请先登录后再使用 AI 对话', 401);
   const who = user ? 'u:' + user.id : ip;
-  // 聊天记录只保留最近一天
-  try { await env.DB.prepare('DELETE FROM ai_chat WHERE created_at < ?').bind(Date.now() - 86400000).run(); } catch (e) {}
+  const quota = admin ? Infinity : (user ? (user.approved ? Infinity : QUOTA_USER) : QUOTA_GUEST);
+  const used = (await env.DB.prepare('SELECT n FROM ai_usage WHERE ip=? AND day=?').bind(who, day).first())?.n || 0;
+  if (quota !== Infinity && used >= quota) return fail(`今天的 ${quota} 次已用完，明天再来`, 429);
+
+  // 每分钟限速（防脚本刷 / 反代放大）
   const minute = Math.floor(Date.now() / 60000);
   const rl = await env.DB.prepare('SELECT n FROM ai_rl WHERE key=? AND minute=?').bind(who, String(minute)).first();
-  const used = rl?.n || 0;
-  // 限速：主管理员不限；子管理员按 rateLimit（0=不限）；普通用户每分钟 10 次
-  let quota = 10;
-  if (admin) quota = (admin.root || !admin.rateLimit) ? Infinity : admin.rateLimit;
-  if (quota !== Infinity && used >= quota) return fail('请求过于频繁，每分钟最多 ' + quota + ' 次，请稍后再试', 429);
-  if (quota !== Infinity) await env.DB.prepare('INSERT INTO ai_rl(key,minute,n) VALUES(?,?,1) ON CONFLICT(key,minute) DO UPDATE SET n=n+1').bind(who, String(minute)).run();
+  if (!admin && rl && rl.n >= 8) return fail('请求过于频繁，请稍后再试', 429);
+  if (!admin) await env.DB.prepare('INSERT INTO ai_rl(key,minute,n) VALUES(?,?,1) ON CONFLICT(key,minute) DO UPDATE SET n=n+1').bind(who, String(minute)).run();
 
   const url = await getSetting(env, 'ai_url', '');
   const key = await getSetting(env, 'ai_key', '');
@@ -163,8 +154,7 @@ export const onRequestPost = safe(async ({ env, request }) => {
     const preply = String(pdata?.choices?.[0]?.message?.content || '').trim();
     if (!preply) return fail('AI 服务返回异常', 502);
     await setSetting(env, 'ai_welcome_prompt', preply);
-    await saveChat(env, who, 'prompt', 'user', msgs[msgs.length - 1].content);
-    await saveChat(env, who, 'prompt', 'assistant', preply);
+    await env.DB.prepare('INSERT INTO ai_usage(ip,day,n) VALUES(?,?,1) ON CONFLICT(ip,day) DO UPDATE SET n=n+1').bind(who, day).run();
     return json({ ok: true, reply: preply, mode: 'prompt', saved: true, welcomePrompt: preply, quota: quota === Infinity ? null : quota, remaining: quota === Infinity ? null : Math.max(0, quota - used - 1), approved: !!user?.approved, loggedIn: !!user });
   }
 
@@ -234,7 +224,6 @@ export const onRequestPost = safe(async ({ env, request }) => {
   const reply = msg.content;
   if (!reply) return fail('AI 服务返回异常' + (data?.error?.message ? '：' + data.error.message : ''), 502);
 
-  await saveChat(env, who, mode, 'user', lastUser);
-  await saveChat(env, who, mode, 'assistant', reply);
+  await env.DB.prepare('INSERT INTO ai_usage(ip,day,n) VALUES(?,?,1) ON CONFLICT(ip,day) DO UPDATE SET n=n+1').bind(who, day).run();
   return json({ ok: true, reply, mode, quota: quota === Infinity ? null : quota, remaining: quota === Infinity ? null : Math.max(0, quota - used - 1), approved: !!user?.approved, loggedIn: !!user, flagged: hits.length > 0 });
 });
