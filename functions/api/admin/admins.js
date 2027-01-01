@@ -4,11 +4,11 @@ import { json, fail, requireAdmin, ensureAdminTable, hashAdminPassword, randomTo
 async function _get({ env, request }) {
   if (!(await requireAdmin(env, request, 'admins'))) return fail('未授权', 401);
   await ensureAdminTable(env);
-  const rows = (await env.DB.prepare('SELECT id, name, scopes, disabled, created_at FROM admins ORDER BY created_at DESC').all()).results || [];
+  const rows = (await env.DB.prepare('SELECT id, name, scopes, disabled, created_at, rate_limit FROM admins ORDER BY created_at DESC').all()).results || [];
   return json({
     ok: true,
     admins: rows.map(a => ({
-      id: a.id, name: a.name, scopes: JSON.parse(a.scopes || '[]'), disabled: !!a.disabled, created_at: a.created_at,
+      id: a.id, name: a.name, scopes: JSON.parse(a.scopes || '[]'), disabled: !!a.disabled, created_at: a.created_at, rateLimit: a.rate_limit || 0,
     })),
   });
 }
@@ -30,8 +30,9 @@ async function _post({ env, request }) {
     if (dup) return fail('该名称已存在');
     const id = crypto.randomUUID();
     const salt = randomToken();
-    await env.DB.prepare('INSERT INTO admins(id,name,pass_hash,salt,scopes,disabled,created_at) VALUES(?,?,?,?,?,0,?)')
-      .bind(id, name, await hashAdminPassword(password, salt), salt, JSON.stringify(scopes), Date.now()).run();
+    const rateLimit = Math.max(0, Math.floor(Number(body.rateLimit) || 0));
+    await env.DB.prepare('INSERT INTO admins(id,name,pass_hash,salt,scopes,disabled,created_at,rate_limit) VALUES(?,?,?,?,?,0,?,?)')
+      .bind(id, name, await hashAdminPassword(password, salt), salt, JSON.stringify(scopes), Date.now(), rateLimit).run();
     return json({ ok: true, id });
   }
 
@@ -51,6 +52,10 @@ async function _post({ env, request }) {
     }
     if (body.disabled != null) {
       await env.DB.prepare('UPDATE admins SET disabled=? WHERE id=?').bind(body.disabled ? 1 : 0, id).run();
+    }
+    if (body.rateLimit != null) {
+      const rateLimit = Math.max(0, Math.floor(Number(body.rateLimit) || 0));
+      await env.DB.prepare('UPDATE admins SET rate_limit=? WHERE id=?').bind(rateLimit, id).run();
     }
     return json({ ok: true });
   }
