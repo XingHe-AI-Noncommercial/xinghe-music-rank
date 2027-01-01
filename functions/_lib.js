@@ -10,13 +10,6 @@ export function fail(msg, status = 400) {
   return json({ ok: false, error: msg }, status);
 }
 
-export const ALLOWED_EMAIL_DOMAINS = ['qq.com', '163.com', 'gmail.com', '139.com', 'outlook.com'];
-export function emailDomainAllowed(email) {
-  const e = String(email || '').trim().toLowerCase();
-  const at = e.lastIndexOf('@');
-  if (at < 0) return false;
-  return ALLOWED_EMAIL_DOMAINS.includes(e.slice(at + 1));
-}
 export function getIP(request) {
   const h = request.headers || {};
   return (h.get && (h.get('cf-connecting-ip') || h.get('x-forwarded-for') || '').split(',')[0].trim()) || '0.0.0.0';
@@ -254,8 +247,7 @@ let adminsEnsured = false;
 export async function ensureAdminTable(env) {
   if (adminsEnsured) return;
   try {
-    await env.DB.prepare("CREATE TABLE IF NOT EXISTS admins (id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, pass_hash TEXT NOT NULL, salt TEXT NOT NULL, scopes TEXT NOT NULL DEFAULT '[]', disabled INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, rate_limit INTEGER NOT NULL DEFAULT 0)").run();
-    try { await env.DB.prepare('ALTER TABLE admins ADD COLUMN rate_limit INTEGER NOT NULL DEFAULT 0').run(); } catch (e2) { /* 已有该列 */ }
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS admins (id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, pass_hash TEXT NOT NULL, salt TEXT NOT NULL, scopes TEXT NOT NULL DEFAULT '[]', disabled INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)").run();
   } catch (e) { /* 已存在 */ }
   adminsEnsured = true;
 }
@@ -279,14 +271,14 @@ export async function getAdmin(env, request) {
   if (aid === 'root') {
     const ok = await login(env, (await getSetting(env, '__admin_password', '')));
     if (!ok) return null;
-    return { id: 'root', name: '主管理员', scopes: ['*'], root: true, rateLimit: 0 };
+    return { id: 'root', name: '主管理员', scopes: ['*'], root: true };
   }
   await ensureAdminTable(env);
-  const a = await env.DB.prepare('SELECT id, name, scopes, disabled, rate_limit FROM admins WHERE id=?').bind(aid).first();
+  const a = await env.DB.prepare('SELECT id, name, scopes, disabled FROM admins WHERE id=?').bind(aid).first();
   if (!a || a.disabled) return null;
   let scopes = [];
   try { scopes = JSON.parse(a.scopes || '[]'); } catch (e) { scopes = []; }
-  return { id: a.id, name: a.name, scopes, root: false, rateLimit: a.rate_limit || 0 };
+  return { id: a.id, name: a.name, scopes, root: false };
 }
 
 export async function requireAdmin(env, request, scope) {
