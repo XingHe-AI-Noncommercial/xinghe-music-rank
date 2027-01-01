@@ -19,6 +19,9 @@
   .composer textarea { flex:1; min-height:44px; max-height:130px; resize:none; background:var(--card2); border:1px solid var(--line); border-radius:12px; padding:10px 12px; color:var(--text); font:inherit; }
   .composer textarea:focus { outline:none; border-color:var(--accent); }
   .typing { color:var(--dim); font-size:13px; }
+  .overlay { position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; padding:20px; }
+  .overlay .box { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; max-width:340px; width:100%; }
+  .overlay h3 { margin:0 0 8px; font-size:16px; }
 </style>
 </head><body>
 <div class="topbar">
@@ -31,8 +34,11 @@
     <button class="btn mode-on" id="mDispute">⚖️ 纠纷处理</button>
     <button class="btn" id="mNormal">💬 普通聊天</button>
     <button class="btn" id="mClear">🧹 清除上下文</button>
+    <button class="btn" id="mPrompt" style="display:none">✨ 提示词加持</button>
+    <button class="btn ghost" id="mSettings">⚙️ 设置</button>
   </div>
   <div class="quota" id="quota">正在获取额度…</div>
+  <div class="quota" id="boostHint" style="display:none">✨ 提示词加持模式：以当前开场提示词开启无限对话，AI 会润色你提供的新信息并自动保存为新的开场提示词。</div>
   <div class="row" style="flex-shrink:0;margin-bottom:8px">
     <span style="font-size:12px;color:var(--dim)">模型</span>
     <select class="input" id="modelSel" style="max-width:240px"></select>
@@ -85,18 +91,26 @@
     msgsEl.scrollTop = msgsEl.scrollHeight;
   }
   function quotaText(){
+    if (state.isAdmin) return '身份：管理员 · 提示词加持模式无限对话';
     if (state.user && state.user.approved) return '身份：已批准登录用户 · 今日额度 ∞（无限制）';
     if (state.user) return '身份：登录用户 · 今日额度 50 次' + (state.remaining != null ? ' · 剩 ' + state.remaining : '');
     return '身份：游客 · 今日额度 25 次' + (state.remaining != null ? ' · 剩 ' + state.remaining : '');
   }
   function setMode(m){
+    if (m === 'prompt' && !state.isAdmin) m = 'dispute';
     state.mode = m;
     mDispute.className = 'btn' + (m === 'dispute' ? ' mode-on' : '');
     mNormal.className = 'btn' + (m === 'normal' ? ' mode-on' : '');
+    var mp = $('#mPrompt');
+    if (mp) mp.className = 'btn' + (m === 'prompt' ? ' mode-on' : '');
+    var bh = $('#boostHint');
+    if (bh) bh.style.display = m === 'prompt' ? '' : 'none';
+    txt.placeholder = m === 'prompt' ? '告诉 AI 新的信息或要求，AI 会润色并更新开场提示词…' : '输入消息，Enter 发送，Shift+Enter 换行';
     save();
   }
   mDispute.onclick = function(){ setMode('dispute'); };
   mNormal.onclick = function(){ setMode('normal'); };
+  $('#mPrompt').onclick = function(){ setMode('prompt'); };
   var mClear = $('#mClear');
   mClear.onclick = function(){
     if (state.busy) return;
@@ -134,6 +148,7 @@
         addMsg('ai', r.data.reply);
         state.remaining = r.data.remaining;
         quotaEl.textContent = quotaText();
+        if (r.data.mode === 'prompt' && r.data.saved) XH.toast('新提示词已润色并保存');
       } else {
         addMsg('ai', (r.data && r.data.error) || '请求失败');
         if (r.data && r.data.banned) setTimeout(function(){ location.href = '/banned.html'; }, 1500);
@@ -156,6 +171,57 @@
     renderModels();
     quotaEl.textContent = quotaText();
   }).catch(function(){ quotaEl.textContent = quotaText(); });
+  // ---- 聊天记录授权弹窗 ----
+  var consentAgree = null;
+  var consentMask = document.createElement('div');
+  consentMask.className = 'overlay';
+  consentMask.style.display = 'none';
+  consentMask.innerHTML = '<div class="box"><h3>聊天记录授权</h3><p style="font-size:14px;line-height:1.7">您是否同意管理员观看您的聊天记录来提升模型质量？</p><div class="row" style="margin-top:14px"><button class="btn ok" id="consentYes">同意</button><button class="btn ghost" id="consentNo">不同意</button></div><div class="hint" style="margin-top:10px">两种选择没有功能区别，可随时在「设置」里修改。</div></div>';
+  document.body.appendChild(consentMask);
+  var setMask = document.createElement('div');
+  setMask.className = 'overlay';
+  setMask.style.display = 'none';
+  setMask.innerHTML = '<div class="box"><h3>设置</h3><div class="hint">聊天记录授权：<b id="consentState">—</b></div><div class="row" style="margin-top:10px"><button class="btn ok" id="setYes">同意</button><button class="btn ghost" id="setNo">不同意</button></div><button class="btn ghost block" id="setClose" style="margin-top:12px">关闭</button></div>';
+  document.body.appendChild(setMask);
+  function updateConsentUI() {
+    var el = $('#consentState');
+    if (el) el.textContent = consentAgree === true ? '已同意' : (consentAgree === false ? '不同意' : '未选择');
+  }
+  function setConsent(v) {
+    XH.api('/api/ai/consent', { json: { agree: v } }).then(function (r) {
+      if (r.ok) {
+        consentAgree = !!v;
+        updateConsentUI();
+        consentMask.style.display = 'none';
+        XH.toast(v ? '已同意' : '已选择不同意');
+      }
+    });
+  }
+  $('#consentYes').onclick = function () { setConsent(true); };
+  $('#consentNo').onclick = function () { setConsent(false); };
+  $('#setYes').onclick = function () { setConsent(true); };
+  $('#setNo').onclick = function () { setConsent(false); };
+  $('#setClose').onclick = function () { setMask.style.display = 'none'; };
+  $('#mSettings').onclick = function () { updateConsentUI(); setMask.style.display = 'flex'; };
+  XH.api('/api/ai/consent').then(function (r) {
+    if (r.ok) {
+      consentAgree = r.data.agree;
+      updateConsentUI();
+      if (consentAgree === null) consentMask.style.display = 'flex';
+    }
+  }).catch(function () {});
+
+  // ---- 管理员：提示词加持模式 ----
+  var mPrompt = $('#mPrompt'), boostHint = $('#boostHint');
+  state.isAdmin = false;
+  XH.api('/api/admin/me').then(function (r) {
+    if (r.ok && r.data && r.data.admin) {
+      state.isAdmin = true;
+      mPrompt.style.display = '';
+      setMode(state.mode);
+    }
+  }).catch(function () {});
+
   autoHeight();
 })();
 </script>
