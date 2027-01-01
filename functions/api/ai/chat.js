@@ -63,9 +63,13 @@ export const onRequestPost = safe(async ({ env, request }) => {
   const msgs = Array.isArray(body.messages) ? body.messages.slice(-20).filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim()) : [];
   if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return fail('请先输入消息');
 
+  // 兼容只填基础地址（如 https://token.sensenova.cn/v1/），自动补全 /chat/completions
+  let endpoint = String(url).trim().replace(/\/+$/, '');
+  if (!/\/chat\/completions$/i.test(endpoint)) endpoint += '/chat/completions';
+
   let r;
   try {
-    r = await fetch(url, {
+    r = await fetch(endpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
       body: JSON.stringify({ model, messages: [{ role: 'system', content: system }, ...msgs], temperature: 0.7, stream: false }),
